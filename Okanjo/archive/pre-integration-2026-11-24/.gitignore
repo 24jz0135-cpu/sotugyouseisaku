@@ -1,0 +1,24 @@
+# Generated dependencies and local Cloudflare development state
+**/node_modules/
+**/.wrangler/
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/build/
+**/.idea/
+**/.gradle/
+**/local.properties
+**/*.iml
+*.apk
+*.aab
+desktop.ini
+/archive/
+
+# Local databases and logs
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.log
+
+# Per-user OISO2 Bridge credentials and received receipts
+**/bridge/.env
+**/bridge/bridge-data/

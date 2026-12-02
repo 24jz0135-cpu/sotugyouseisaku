@@ -60,8 +60,14 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
       const b=await readJson(req,4096);
       if(!pairing || Date.now()>pairing.expires || !equals(b.secret,pairing.secret)) return send(res,403,{error:'QRコードの有効期限が切れたか、認証できません'});
       pairing=null;
-      const auth=token(),device={id:randomBytes(16).toString('hex'),name:String(b.name||'Android').slice(0,80),hash:digest(auth)};
-      state.devices.push(device);await save();return send(res,200,{token:auth,deviceId:device.id,serverId:state.id});
+      const auth=token(),clientId=typeof b.clientId==='string'&&/^[a-f0-9]{32}$/.test(b.clientId)?b.clientId:null;
+      const previous=typeof b.previousDeviceId==='string'&&typeof b.previousToken==='string'
+        ?state.devices.find(d=>d.id===b.previousDeviceId&&equals(d.hash,digest(b.previousToken)))
+        :null;
+      let device=previous;
+      if(device){device.hash=digest(auth);device.name=String(b.name||device.name||'Android').slice(0,80);if(clientId)device.clientId=clientId;}
+      else {device={id:randomBytes(16).toString('hex'),name:String(b.name||'Android').slice(0,80),hash:digest(auth),...(clientId?{clientId}:{})};state.devices.push(device);}
+      await save();return send(res,200,{token:auth,deviceId:device.id,serverId:state.id});
     }
     const auth=(req.headers.authorization||'').replace(/^Bearer /,'');
     const device=state.devices.find(d=>equals(d.hash,digest(auth)));
