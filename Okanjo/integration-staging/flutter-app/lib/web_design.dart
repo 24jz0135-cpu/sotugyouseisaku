@@ -285,7 +285,7 @@ class _HistoryPageState extends State<_HistoryPage> {
           target: 'connection',
           settings: LedgerStore.instance.settings(),
           palette: c,
-          child: const Text('PCとのLANペアリングはこれから実装します。今はレシート画像の一括共有とCSV取り込みを利用できます。'),
+          child: const Text('画面右下の「PC接続」からPCの接続コードを読み取れます。写真をPCへ送信し、解析結果を受け取るときも同じWi-Fiに接続してください。'),
         ),
         const SizedBox(height: 16),
         if (rows.isEmpty)

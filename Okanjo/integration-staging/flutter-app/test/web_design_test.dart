@@ -143,4 +143,35 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+  testWidgets('confirming a current-month expense immediately updates the home monthly total', (tester) async {
+    final store=LedgerStore.instance;
+    final date=DateTime.now().toIso8601String().substring(0,10);
+    await tester.runAsync(() async {
+      await store.saveRecords([]);await store.saveReviews([]);
+      await store.saveReviewWorkflow([
+        <String,dynamic>{'receiptId':'monthly-confirmed','vendor':'確定済み店舗','date':date,'amount':'750','category':'消耗品費','confirmed':true},
+        <String,dynamic>{'receiptId':'monthly-new','vendor':'今月追加店舗','date':date,'amount':'1200','category':'消耗品費','confirmed':false},
+      ]);
+    });
+    await tester.pumpWidget(OisoApp(key:UniqueKey()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('login-local')));
+    await tester.tap(find.byKey(const Key('login-local')));await tester.pump();
+    await tester.runAsync(() async {await Future<void>.delayed(const Duration(milliseconds:100));});
+    await tester.pumpAndSettle();
+    Finder monthlyCard()=>find.ancestor(of:find.text('今月の経費合計'),matching:find.byType(Column)).first;
+    expect(find.descendant(of:monthlyCard(),matching:find.text('¥750')),findsOneWidget);
+    await tester.tap(find.text('履歴一覧'));await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('解析結果を確認'),300,scrollable:find.byType(Scrollable).first);
+    await tester.tap(find.text('解析結果を確認'));await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byIcon(Icons.check_circle_outline),200,scrollable:find.byType(Scrollable).first);
+    await tester.runAsync(() async {await tester.tap(find.byIcon(Icons.check_circle_outline));await Future<void>.delayed(const Duration(milliseconds:200));});
+    await tester.pumpAndSettle();
+    expect(store.records().every((r)=>r['status']=='confirmed'),true);
+    await tester.pageBack();await tester.pumpAndSettle();
+    await tester.tap(find.text('ホーム'));await tester.pumpAndSettle();
+    expect(find.descendant(of:monthlyCard(),matching:find.text('¥1,950')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
