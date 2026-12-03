@@ -367,3 +367,6 @@ body {font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:17px;li
 #received-viewer{width:min(850px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}#received-viewer::backdrop{background:#0008}#received-photos .tile p{font-size:13px;margin:8px}#received-photos .tile button{margin:8px;min-height:44px;font-size:15px}
 
 #lan-qr[hidden] { display: none !important; }
+
+.batch .batch-actions { flex-wrap: wrap; align-items: center; gap: 12px; font: inherit; }
+.batch .batch-status { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }

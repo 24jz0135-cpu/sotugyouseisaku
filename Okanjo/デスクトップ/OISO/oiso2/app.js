@@ -11,8 +11,60 @@ async function add(files){let added=0;for(const file of [...files].filter(file=>
 
 function render(){count.textContent=`${S.r.length} 枚`;make.disabled=manifest.disabled=!S.r.length;$('bridge-analyze').disabled=analyzing||!bridge.online||!S.r.length;list.innerHTML='';S.r.forEach((item,index)=>{const e=document.createElement('article');e.className='tile';e.innerHTML=`<img src="${item.url}" alt="${item.id}"><div><code>${item.id}${item.relayId?' · PC保存済み':''}</code><button aria-label="削除"><i data-lucide="x"></i></button></div>`;e.querySelector('button').onclick=()=>{URL.revokeObjectURL(item.url);S.r.splice(index,1);invalidateCurrentWork();render()};list.append(e)});globalThis.lucide?.createIcons();if(typeof saveWorkspace==='function')saveWorkspace()}
 function draw(ctx,im,x,y,w,h){const s=Math.min(w/im.width,h/im.height),iw=im.width*s,ih=im.height*s;ctx.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
-function batch(items,n){const c=items.length===1?1:2,r=Math.ceil(items.length/c),m=42,head=72,w=680,h=950,can=document.createElement('canvas');can.width=c*w+(c+1)*m;can.height=head+r*h+(r+1)*m;const x=can.getContext('2d');x.fillStyle='#f5f8fa';x.fillRect(0,0,can.width,can.height);x.fillStyle='#14213d';x.font='600 25px sans-serif';x.fillText(`OISO2 · ANALYSIS BATCH ${String(n+1).padStart(3,'0')}`,m,45);items.forEach((v,i)=>{const px=m+(i%c)*(w+m),py=head+m+Math.floor(i/c)*(h+m);x.fillStyle='#fff';x.fillRect(px,py,w,h);x.strokeStyle='#c9d8e2';x.lineWidth=3;x.strokeRect(px,py,w,h);x.fillStyle='#1769aa';x.font='700 26px monospace';x.fillText(v.id,px+20,py+38);draw(x,v.im,px+24,py+61,w-48,h-85)});return{id:`batch_${String(n+1).padStart(3,'0')}`,items,url:can.toDataURL()}}
-function batches(){S.b=[];const n=+$('per').value;for(let i=0;i<S.r.length;i+=n)S.b.push(batch(S.r.slice(i,i+n),S.b.length));const out=$('batches');out.innerHTML='';S.b.forEach(b=>{const e=document.createElement('article');e.className='batch';e.innerHTML=`<img src="${b.url}" alt="${b.id}"><div><span>${b.id}.png · ${b.items.length}枚</span><a download="${b.id}.png" href="${b.url}">この画像を保存</a></div>`;out.append(e)})}
+function wrapImageText(ctx,text,maxWidth){
+ const lines=[];
+ for(const paragraph of text.split(/\r?\n/)){
+  let line='';
+  const tokens=paragraph.match(/[A-Za-z0-9_-]+[、。，．！？）),.:;]*|.[、。，．！？）),.:;]*/gu)||[];
+  for(const token of tokens){
+   const chunks=ctx.measureText(token).width>maxWidth?[...token]:[token];
+   for(const chunk of chunks){if(line&&ctx.measureText(line+chunk).width>maxWidth){lines.push(line);line=chunk;}else line+=chunk;}
+  }
+  lines.push(line);
+ }
+ return lines;
+}
+function batch(items,n){
+ const c=items.length===1?1:2,r=Math.ceil(items.length/c),m=42,w=680,h=950,lineHeight=36;
+ const can=document.createElement('canvas');can.width=c*w+(c+1)*m;
+ const x=can.getContext('2d');x.font='24px sans-serif';
+ const prompt='画像上部の文章は解析の指示です。下部のレシートだけを対象にしてください。'+$('prompt').textContent.trim();
+ const lines=wrapImageText(x,prompt,can.width-2*m),head=112+lines.length*lineHeight;
+ can.height=head+r*h+(r+1)*m;
+ x.fillStyle='#f5f8fa';x.fillRect(0,0,can.width,can.height);
+ x.fillStyle='#14213d';x.font='700 28px sans-serif';x.fillText('Oaiso · レシート解析のお願い',m,44);
+ x.font='24px sans-serif';lines.forEach((line,i)=>x.fillText(line,m,88+i*lineHeight));
+ x.strokeStyle='#c9d8e2';x.lineWidth=2;x.beginPath();x.moveTo(m,head);x.lineTo(can.width-m,head);x.stroke();
+ items.forEach((v,i)=>{const px=m+(i%c)*(w+m),py=head+m+Math.floor(i/c)*(h+m);x.fillStyle='#fff';x.fillRect(px,py,w,h);x.strokeStyle='#c9d8e2';x.lineWidth=3;x.strokeRect(px,py,w,h);x.fillStyle='#1769aa';x.font='700 26px monospace';x.fillText(v.id,px+20,py+38);draw(x,v.im,px+24,py+61,w-48,h-85)});
+ return{id:`batch_${String(n+1).padStart(3,'0')}`,items,url:can.toDataURL('image/png'),canvas:can};
+}
+async function copyBatchImage(b,button,status){
+ button.disabled=true;button.textContent='コピー中…';status.textContent='';
+ try{
+  if(!globalThis.isSecureContext||!navigator.clipboard?.write||!globalThis.ClipboardItem)throw Error('画像コピーに未対応です');
+  const png=new Promise((resolve,reject)=>b.canvas.toBlob(blob=>blob?resolve(blob):reject(Error('画像を作成できませんでした')),'image/png'));
+  // Some browsers require the clipboard request itself to run during the click.
+  png.catch(()=>{});
+  await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+  status.textContent='コピーしました。ChatGPTの入力欄で Ctrl＋V を1回押してください。お願い文も画像に含まれています。';
+ }catch{
+  status.textContent='画像をコピーできませんでした。「この画像を保存」で保存し、ChatGPTに添付してください。お願い文も画像に入っています。';
+ }finally{button.disabled=false;button.textContent='ChatGPT用にコピー';}
+}
+function batches(){
+ S.b=[];const n=+$('per').value;for(let i=0;i<S.r.length;i+=n)S.b.push(batch(S.r.slice(i,i+n),S.b.length));
+ const out=$('batches');out.replaceChildren();
+ S.b.forEach((b,i)=>{
+  const e=document.createElement('article');e.className='batch';
+  const preview=document.createElement('img');preview.src=b.url;preview.alt=`お願い文とレシート${b.items.length}枚をまとめた画像${i+1}`;
+  const label=document.createElement('p');label.textContent=`画像${i+1}：レシート${b.items.length}枚＋お願い文`;
+  const actions=document.createElement('div');actions.className='batch-actions';
+  const copy=document.createElement('button');copy.type='button';copy.textContent='ChatGPT用にコピー';
+  const save=document.createElement('a');save.href=b.url;save.download=b.id+'.png';save.textContent='この画像を保存';
+  const status=document.createElement('p');status.className='batch-status';status.setAttribute('role','status');
+  copy.onclick=()=>copyBatchImage(b,copy,status);actions.append(copy,save);e.append(preview,label,actions,status);out.append(e);
+ });
+}
 function renderResults(rows){
  const out=$('results');out.innerHTML='';S.records=rows.map(row=>({...row}));
  S.records.forEach(v=>{const r=document.createElement('article');r.className='result';const id=document.createElement('code');id.textContent=v.receiptId||v.id||'IDなし';r.append(id);
