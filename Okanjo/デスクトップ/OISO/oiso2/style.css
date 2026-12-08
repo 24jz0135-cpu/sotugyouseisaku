@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -350,8 +351,8 @@ body {font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:17px;li
 .welcome{padding:22px 8px 32px}.welcome h1{font-size:42px;line-height:1.4;margin:12px 0;color:var(--ink-strong)}.eyebrow{color:var(--muted);font-size:14px;letter-spacing:.12em}
 .simple-main section{margin:24px 0;padding:30px;border-radius:16px;scroll-margin-top:92px}
 .simple-main h2{border:0;padding:0;margin:0;font-size:25px;line-height:1.5}.simple-main h3{font-size:20px;margin:30px 0 12px}
-.step-title{display:flex;align-items:flex-start;gap:16px;margin-bottom:22px}.step-title>span{flex:0 0 44px;height:44px;border-radius:50%;background:var(--primary);color:var(--primary-contrast);text-align:center;line-height:44px;font-weight:bold;font-size:22px}.step-title p{margin:5px 0;color:var(--muted)}
-.step-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;position:static}.step-nav a{padding:14px 8px;text-align:center;border:1px solid var(--line);border-radius:10px;color:var(--ink-strong);background:var(--surface);text-decoration:none;font-size:15px}
+.step-title{display:block;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--section-rule)}.step-title h2{font-size:24px}.step-description{margin:0 0 18px;color:var(--muted)}
+.step-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;position:static}.step-nav a{padding:14px 8px;text-align:center;border:1px solid var(--line);border-radius:4px;color:var(--ink-strong);background:var(--surface);text-decoration:none;font-size:15px}
 .simple-main button,.external-button{min-height:52px;padding:13px 20px;font-size:17px;border-radius:9px;margin:6px 8px 6px 0;white-space:normal}.external-button{display:inline-block;background:var(--surface-soft);border:1px solid var(--line);color:var(--ink);text-decoration:none}
 .simple-main button:disabled{opacity:.45;cursor:not-allowed}.simple-main select{font:inherit;padding:12px;max-width:100%;background:var(--surface);color:var(--ink)}
 .simple-main .drop{min-height:170px;border-radius:12px;padding:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}.drop b{font-size:22px}.drop small{font-size:15px;margin-top:10px;text-align:center}
@@ -359,14 +360,23 @@ body {font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:17px;li
 .simple-main details{border-top:1px solid var(--line);padding:16px 0;margin-top:18px}.simple-main summary{cursor:pointer;font-size:16px;color:var(--ink);padding:8px 0}.simple-main .advanced{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px 24px}.advanced>summary{font-weight:bold}.simple-main .advanced section{margin:16px 0;padding:18px}
 .next-link{display:block;text-align:right;margin-top:28px;font-weight:bold;color:var(--primary)}.simple-main .note{font-size:14px;line-height:1.8;color:var(--muted)}
 #answer{display:block;width:100%;font:inherit;padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);resize:vertical}#answer-status,#lan-status,#result-share-status{white-space:pre-wrap;overflow-wrap:anywhere}#lan-qr:empty{display:none}#lan-qr img{background:white;padding:12px;border-radius:12px}#result-share-box img{background:white;padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button:focus-visible,a:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid #237eae;outline-offset:4px}
-@media(max-width:700px){.simple-main{padding:20px 14px}.simple-main section{padding:22px 18px}.welcome h1{font-size:32px}.step-nav{grid-template-columns:1fr 1fr}.simple-main h2{font-size:22px}.simple-main button{max-width:100%}.controls{flex-wrap:wrap}header em{display:none}.step-title{gap:12px}}
+@media(max-width:700px){.simple-main{padding:20px 14px}.simple-main section{padding:22px 18px}.welcome h1{font-size:32px}.step-nav{grid-template-columns:1fr 1fr}.simple-main h2{font-size:22px}.simple-main button{max-width:100%}.controls{flex-wrap:wrap}header em{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
-.simple-main section p,.simple-main section li{font-size:17px}.simple-main section .note{font-size:14px}.theme-toggle{width:auto;min-width:90px;font:inherit;padding:8px 12px}.simple-main .step-title p{font-size:16px}
+.simple-main section p,.simple-main section li{font-size:17px}.simple-main section .note{font-size:14px}.theme-toggle{width:auto;min-width:90px;font:inherit;padding:8px 12px}
 
 #received-viewer{width:min(850px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}#received-viewer::backdrop{background:#0008}#received-photos .tile p{font-size:13px;margin:8px}#received-photos .tile button{margin:8px;min-height:44px;font-size:15px}
 
-#lan-qr[hidden] { display: none !important; }
+/* Compact, centered controls for the guided workflow. */
+.simple-main button,.external-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;line-height:1.35;text-align:center;border-radius:4px}
+#make{flex:0 1 auto;width:auto;max-width:100%;min-height:52px;padding:0 14px;font-size:15px;line-height:1.3}
+.workspace-next-panel{margin-top:24px;padding:14px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-soft)}
+.simple-main .workspace-next-panel p{margin:0 0 8px;color:var(--muted);font-size:14px}
+.simple-main .workspace-next-panel p:last-child{margin:8px 0 0}
+.simple-main .workspace-next{min-height:44px;margin:0;padding:9px 14px;font-size:15px}
+#received-photos .tile{min-width:0}
+#received-photos .tile div.received-photo-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px}
+#received-photos .tile button{box-sizing:border-box;width:100%;height:auto;min-height:40px;margin:0;padding:8px 10px;font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;border-radius:4px}
 
 .batch .batch-actions { flex-wrap: wrap; align-items: center; gap: 12px; font: inherit; }
 .batch .batch-status { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
