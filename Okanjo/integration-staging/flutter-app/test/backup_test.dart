@@ -56,6 +56,23 @@ void main() {
     expect(store.records().single['status'],'confirmed');
   });
 
+  test('automatic results preserve edits, link original photos and serialize concurrent updates',()async{
+    await store.saveRecords([]);await store.saveReviews([]);
+    final source=File('${directory.path}/auto-receipt.png');await source.writeAsBytes([9,8,7,6]);
+    final photo=await store.savePhoto(source);final image=(await store.receipts()).singleWhere((r)=>r['path']==photo);
+    final row=<String,dynamic>{'receiptId':'R-auto','sourceReceiptId':image['id'],'vendor':'受信した店','date':'2026-12-08','amount':'1200','category':'消耗品費','confirmed':true};
+    expect(await store.addReviewResults([row]),1);expect(store.reviews().single['confirmed'],false);expect(store.records().single['image_path'],photo);
+    expect((await store.receipts()).singleWhere((r)=>r['path']==photo)['status'],'needs_review');
+    await store.saveReviewWorkflow([{...store.reviews().single,'vendor':'手修正した店','confirmed':true}]);
+    expect(await store.addReviewResults([row]),0);expect(store.reviews().single['vendor'],'手修正した店');expect(store.reviews().single['confirmed'],true);
+    final before=store.reviews();
+    await Future.wait([store.addReviewResults([{...row,'receiptId':'R-next','sourceReceiptId':null}]),store.saveReviewWorkflow(before,preserveMissing:true)]);
+    expect(store.reviews().length,2);expect(store.records().length,2);
+    await expectLater(store.addReviewResults([{...row,'receiptId':''}]),throwsFormatException);
+    expect(store.reviews().length,2);
+    expect(await store.addReviewResults([{...row,'receiptId':'R-last','sourceReceiptId':null}]),1);
+  });
+
   test(
     'backup restores photos, records, reviews and theme presets on another device',
     () async {

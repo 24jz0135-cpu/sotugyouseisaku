@@ -19,13 +19,13 @@ test('ledger round trip preserves edits and duplicate import protects reviewed r
 test('image workspace restores blobs and IDs; corrupt restoration does not overwrite saved data',async()=>{
  const source=await readFile(new URL('workspace.js',base),'utf8');
  const nodes=new Map();let savedWrites=0;
- const context=vm.createContext({S:{r:[]},input:{},drop:{style:{}},$:id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)},load:async file=>({file}),render(){},checkBridge:async()=>{}});
+ const context=vm.createContext({document:{getElementById:()=>({}),querySelectorAll:()=>[]},S:{r:[]},input:{},drop:{style:{}},$:id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)},load:async file=>({file}),render(){},checkBridge:async()=>{}});
  vm.runInContext(source,context);
- context.stored=[{file:{name:'receipt.png'},name:'receipt.png',id:'R-001',relayId:'L-1'}];
+ context.stored=[{file:{name:'receipt.png'},name:'receipt.png',id:'R-001',relayId:'L-1',lanId:'photo-old'}];
  context.write=()=>savedWrites++;
  vm.runInContext("workspaceTransaction=async(mode,value)=>mode==='readonly'?stored:write(value)",context);
  await vm.runInContext('initWorkspace()',context);
- assert.equal(context.S.r[0].relayId,'L-1');assert.equal(context.input.disabled,false);
+ assert.equal(context.S.r[0].sourceLanId,'photo-old');assert.equal(context.S.r[0].relayId,'L-1');assert.equal(context.input.disabled,false);
  await vm.runInContext('saveWorkspace();workspaceWrites',context);assert.equal(savedWrites,1);
  vm.runInContext("workspaceReady=false;load=async()=>{throw Error('corrupt')}",context);
  await vm.runInContext('initWorkspace();',context);

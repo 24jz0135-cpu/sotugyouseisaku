@@ -27,7 +27,7 @@ const root = resolve(process.cwd(), 'bridge-data');
 const inbox = join(root, 'inbox');
 const results = join(root, 'results');
 const resultShares = createResultShares({ port: Number(process.env.RESULT_SHARE_PORT || 8789) });
-const lanHelper = await startLan({ directory: join(root, 'lan'), port: Number(process.env.LAN_PORT||8793), adminPort: Number(process.env.LAN_ADMIN_PORT||8794), discoveryPort: Number(process.env.LAN_DISCOVERY_PORT||8795) });
+export const lanHelper = await startLan({ directory: join(root, 'lan'), port: Number(process.env.LAN_PORT||8793), adminPort: Number(process.env.LAN_ADMIN_PORT||8794), discoveryPort: Number(process.env.LAN_DISCOVERY_PORT||8795) });
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const mimeFor = filename => ({ '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[extname(filename).toLowerCase()] || 'image/jpeg');
 await Promise.all([mkdir(inbox, { recursive: true }), mkdir(results, { recursive: true })]);
@@ -136,7 +136,7 @@ const server = createServer(async (request, response) => {
       if(request.method==='POST' && request.headers['x-oiso-lan']!=='1') return json(response,403,{error:'OISO2画面から操作してください'});
       response.setHeader('Cache-Control','no-store');
       if(request.method==='GET' && url.pathname==='/api/lan/receipts') {
-        return json(response,200,{receipts:lanHelper.state.receipts.map(r=>({id:r.id,created:r.created,type:r.type,url:'/api/lan/images/'+r.id}))});
+        return json(response,200,{receipts:lanHelper.state.receipts.map(r=>({id:r.id,created:r.created,type:r.type,hash:r.hash,deviceId:r.deviceId,url:'/api/lan/images/'+r.id}))});
       }
       if(request.method==='GET' && /^\/api\/lan\/images\/[a-f0-9]{32}$/.test(url.pathname)) {
         const id=url.pathname.split('/').pop();const receipt=lanHelper.state.receipts.find(r=>r.id===id);
@@ -153,6 +153,16 @@ const server = createServer(async (request, response) => {
       return json(response,result.status,await result.json());
     }
     if(request.method==='GET' && url.pathname==='/lan-pair.js') {response.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});return response.end(await readFile(join(appDirectory,'lan-pair.js')));}
+    if(url.pathname.startsWith('/api/workflow/')){
+      if(!/^(127\.0\.0\.1|localhost):\d+$/.test(request.headers.host||''))return json(response,403,{error:'PC上のOaisoから操作してください'});
+      if(request.method==='GET'&&url.pathname==='/api/workflow/state')return json(response,200,lanHelper.workflow.getState());
+      if(request.method!=='POST'||request.headers['x-oiso-lan']!=='1'||request.headers['content-type']!=='application/json')return json(response,403,{error:'Oaiso画面から操作してください'});
+      const body=await parseBody(request,3*1024*1024);
+      if(url.pathname==='/api/workflow/prepare')return json(response,200,await lanHelper.workflow.prepare(body.images,body.per));
+      if(url.pathname==='/api/workflow/import')return json(response,200,await lanHelper.workflow.importAnswers(body.text));
+      if(url.pathname==='/api/workflow/copied')return json(response,200,await lanHelper.workflow.copied(body.groupId));
+      return json(response,404,{error:'not found'});
+    }
     if (request.method === 'POST' && url.pathname === '/api/result-shares') {
       const addresses = lanAddresses();
       if (!addresses.length) throw Error('PCをWi-Fiまたは家庭内LANに接続してください');
@@ -176,7 +186,7 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       return response.end(await readFile(join(appDirectory, 'ledger.js')));
     }
-    const assets = { '/received-photos.js':['received-photos.js','text/javascript'], '/beginner.js': ['beginner.js', 'text/javascript'], '/result-share.js': ['result-share.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/workspace.js': ['workspace.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'], '/tax.js': ['tax.js', 'text/javascript'], '/tax-ui.js': ['tax-ui.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+    const assets = { '/analysis-data.js':['analysis-data.js','text/javascript'], '/analysis-workflow.js':['analysis-workflow.js','text/javascript'], '/received-photos.js':['received-photos.js','text/javascript'], '/beginner.js': ['beginner.js', 'text/javascript'], '/result-share.js': ['result-share.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/landing.html': ['landing.html', 'text/html'], '/workspace.js': ['workspace.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'], '/tax.js': ['tax.js', 'text/javascript'], '/tax-ui.js': ['tax-ui.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
     if (request.method === 'GET' && assets[url.pathname]) {
       const [name, type] = assets[url.pathname];
       response.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` });

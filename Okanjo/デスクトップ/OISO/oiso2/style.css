@@ -370,3 +370,6 @@ body {font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:17px;li
 
 .batch .batch-actions { flex-wrap: wrap; align-items: center; gap: 12px; font: inherit; }
 .batch .batch-status { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+
+.analysis-job { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.analysis-job button { margin: 4px 8px 4px 0; }

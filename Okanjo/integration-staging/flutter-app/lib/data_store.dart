@@ -24,6 +24,16 @@ class LedgerStore {
   late Database _db;
   List<Map<String, dynamic>> _recordCache = [];
   bool _ready = false;
+  Future<void> _reviewWrites = Future<void>.value();
+  Future<T> _reviewWrite<T>(Future<T> Function() action) {
+    final operation = _reviewWrites.then((_) => action());
+    _reviewWrites = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace trace) {},
+    );
+    return operation;
+  }
+
   List<Map<String, dynamic>> _reviewCache = [];
 
   Future<void> init() async {
@@ -126,7 +136,9 @@ class LedgerStore {
       _decodeList(_prefs.getString(_presetsKey));
   String get theme => _prefs.getString(_themeKey) ?? 'light';
 
-  Future<void> saveRecords(List<Map<String, dynamic>> value) async {
+  Future<void> saveRecords(List<Map<String, dynamic>> value) =>
+      _reviewWrite(() => _saveRecords(value));
+  Future<void> _saveRecords(List<Map<String, dynamic>> value) async {
     await init();
     final byReceipt = {
       for (final r in value)
@@ -238,7 +250,42 @@ class LedgerStore {
   }
 
   /// Save candidate edits and their ledger status in the same SQLite transaction.
-  Future<void> saveReviewWorkflow(List<Map<String, dynamic>> value) async {
+  Future<void> saveReviewWorkflow(
+    List<Map<String, dynamic>> value, {
+    bool preserveMissing = false,
+  }) {
+    final snapshot = value.map((r) => Map<String, dynamic>.from(r)).toList();
+    return _reviewWrite(() async {
+      await init();
+      final ids = snapshot.map((r) => r['receiptId']).toSet();
+      await _commitReviewWorkflow([
+        ...snapshot,
+        if (preserveMissing)
+          ..._reviewCache.where((r) => !ids.contains(r['receiptId'])),
+      ]);
+    });
+  }
+
+  Future<int> addReviewResults(List<Map<String, dynamic>> incoming) =>
+      _reviewWrite(() async {
+        await init();
+        final existing = _reviewCache.map((r) => r['receiptId']).toSet(),
+            added = <Map<String, dynamic>>[];
+        for (final row in incoming) {
+          if (existing.contains(row['receiptId']) ||
+              (row['sourceReceiptId'] != null &&
+                  existing.contains(row['sourceReceiptId'])))
+            continue;
+          existing.add(row['receiptId']);
+          added.add({...row, 'confirmed': false});
+        }
+        if (_reviewCache.length + added.length > 5000)
+          throw const FormatException('保存件数の上限は5000件です');
+        if (added.isNotEmpty)
+          await _commitReviewWorkflow([...added, ..._reviewCache]);
+        return added.length;
+      });
+  Future<void> _commitReviewWorkflow(List<Map<String, dynamic>> value) async {
     await init();
     final next = _recordCache.map((r) => Map<String, dynamic>.from(r)).toList();
     final ids = <String>{};
@@ -263,10 +310,11 @@ class LedgerStore {
           throw const FormatException('日付・店舗名・金額・科目を修正してください');
         final index = next.indexWhere((r) => r['receipt_id'] == id);
         final existing = index < 0 ? <String, dynamic>{} : next[index];
+        final sourceId = review['sourceReceiptId'] ?? id;
         final receipt = await tx.query(
           'receipts',
           where: 'id=?',
-          whereArgs: [id],
+          whereArgs: [sourceId],
           limit: 1,
         );
         final kind = '${review['transaction_type'] ?? 'expense'}';
@@ -313,7 +361,7 @@ class LedgerStore {
             'linked_record_id': approved ? record['id'] : null,
           },
           where: 'id=?',
-          whereArgs: [id],
+          whereArgs: [sourceId],
         );
       }
       await tx.insert('review_state', {

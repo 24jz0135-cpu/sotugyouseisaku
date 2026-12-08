@@ -74,7 +74,10 @@ void main() {
     final rows=[<String,dynamic>{'receiptId':'keep','vendor':'未確定店舗','date':'2026-11-24','amount':'1200','category':'消耗品費','confirmed':false}];
     await tester.pumpWidget(MaterialApp(home:ReceiptReviewPage(reviews:rows,onChange:(_)async{throw Exception('保存失敗');})));
     await tester.ensureVisible(find.byIcon(Icons.check_circle_outline));await tester.tap(find.byIcon(Icons.check_circle_outline));await tester.pumpAndSettle();
-    expect(rows.single['confirmed'],false);expect(find.textContaining('保存できません'),findsOneWidget);expect(find.byIcon(Icons.check_circle),findsNothing);
+    expect(rows.single['confirmed'], false);
+    final status = find.byKey(const ValueKey('receipt-receive-status'));
+    expect(tester.widget<Text>(status).data, contains('保存できません'));
+    expect(find.byIcon(Icons.check_circle), findsNothing);
   });
   test(
     'accepts only local result links and retrieves bounded result CSV',
@@ -162,6 +165,9 @@ void main() {
       await tester.pumpWidget(screen());
       await tester.pumpAndSettle();
       await receive();
+      expect(find.text('受け取り済みのレシートがあります'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '閉じる'));
+      await tester.pumpAndSettle();
       expect(rows.length, 1);
       expect(rows.single['vendor'], '修正した店舗');
       expect(rows.single['amount'], '1500');

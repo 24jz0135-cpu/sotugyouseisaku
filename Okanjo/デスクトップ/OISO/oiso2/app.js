@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),S={r:[],b:[]},bridge={base:location.port==='8788'?location.origin:'http://127.0.0.1:8788',online:false};const input=$('files'),drop=$('drop'),list=$('list'),count=$('count'),make=$('make'),manifest=$('manifest');
+const $=id=>document.getElementById(id),S={r:[],b:[]},bridge={base:['http:','https:'].includes(location.protocol)&&location.port!=='4174'?location.origin:'http://127.0.0.1:8788',online:false};const input=$('files'),drop=$('drop'),list=$('list'),count=$('count'),make=$('make'),manifest=$('manifest');
 const currentKey='oiso-current-result-ids';
 try{const saved=JSON.parse(localStorage.getItem(currentKey));S.currentResultIds=Array.isArray(saved)?saved:null;}catch{S.currentResultIds=[];}
 function currentResultRows(){return S.currentResultIds===null?(S.records||[]):(S.records||[]).filter(r=>S.currentResultIds.includes(r.receiptId));}
@@ -26,11 +26,13 @@ function wrapImageText(ctx,text,maxWidth){
  }
  return lines;
 }
-function batch(items,n){
+function batch(items,n,groupId=null){
  const c=items.length===1?1:2,r=Math.ceil(items.length/c),m=42,w=680,h=950,lineHeight=36;
  const can=document.createElement('canvas');can.width=c*w+(c+1)*m;
  const x=can.getContext('2d');x.font='24px sans-serif';
- const prompt='画像上部の文章は解析の指示です。下部のレシートだけを対象にしてください。'+$('prompt').textContent.trim();
+ const basePrompt=$('prompt').textContent.trim();
+ const instruction=groupId?basePrompt.replace('JSON配列のみ','JSONオブジェクトのみ')+` 回答は {"groupId":"${groupId}","records":[]} の形式にし、records配列には全レシートの結果を入れてください。groupIdは変更しないでください。`:basePrompt;
+ const prompt='画像上部の文章は解析の指示です。下部のレシートだけを対象にしてください。'+instruction;
  const lines=wrapImageText(x,prompt,can.width-2*m),head=112+lines.length*lineHeight;
  can.height=head+r*h+(r+1)*m;
  x.fillStyle='#f5f8fa';x.fillRect(0,0,can.width,can.height);
@@ -38,9 +40,9 @@ function batch(items,n){
  x.font='24px sans-serif';lines.forEach((line,i)=>x.fillText(line,m,88+i*lineHeight));
  x.strokeStyle='#c9d8e2';x.lineWidth=2;x.beginPath();x.moveTo(m,head);x.lineTo(can.width-m,head);x.stroke();
  items.forEach((v,i)=>{const px=m+(i%c)*(w+m),py=head+m+Math.floor(i/c)*(h+m);x.fillStyle='#fff';x.fillRect(px,py,w,h);x.strokeStyle='#c9d8e2';x.lineWidth=3;x.strokeRect(px,py,w,h);x.fillStyle='#1769aa';x.font='700 26px monospace';x.fillText(v.id,px+20,py+38);draw(x,v.im,px+24,py+61,w-48,h-85)});
- return{id:`batch_${String(n+1).padStart(3,'0')}`,items,url:can.toDataURL('image/png'),canvas:can};
+ return{id:`batch_${String(n+1).padStart(3,'0')}`,items,url:can.toDataURL('image/png'),canvas:can,groupId};
 }
-async function copyBatchImage(b,button,status){
+async function copyBatchImage(b,button,status,openChatGPT=false){
  button.disabled=true;button.textContent='コピー中…';status.textContent='';
  try{
   if(!globalThis.isSecureContext||!navigator.clipboard?.write||!globalThis.ClipboardItem)throw Error('画像コピーに未対応です');
@@ -48,13 +50,14 @@ async function copyBatchImage(b,button,status){
   // Some browsers require the clipboard request itself to run during the click.
   png.catch(()=>{});
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-  status.textContent='コピーしました。ChatGPTの入力欄で Ctrl＋V を1回押してください。お願い文も画像に含まれています。';
+  if(b.groupId&&globalThis.OisoWorkflow)OisoWorkflow.copied(b.groupId).then(()=>OisoWorkflow.refresh()).catch(()=>{status.textContent='画像はコピー済みですが、作業の記録に失敗しました。PC補助アプリを確認してください。';});
+  if(openChatGPT)window.open('https://chatgpt.com/','_blank','noopener');
+  status.textContent='コピーしました。ChatGPTの入力欄で Ctrl＋V を1回押してください。お願い文も画像に含まれています。画面が開かない場合は、下のChatGPTリンクを使ってください。';
  }catch{
   status.textContent='画像をコピーできませんでした。「この画像を保存」で保存し、ChatGPTに添付してください。お願い文も画像に入っています。';
- }finally{button.disabled=false;button.textContent='ChatGPT用にコピー';}
+ }finally{button.disabled=false;button.textContent=openChatGPT?'コピーしてChatGPTを開く':'ChatGPT用にコピー';}
 }
-function batches(){
- S.b=[];const n=+$('per').value;for(let i=0;i<S.r.length;i+=n)S.b.push(batch(S.r.slice(i,i+n),S.b.length));
+function renderBatches(){
  const out=$('batches');out.replaceChildren();
  S.b.forEach((b,i)=>{
   const e=document.createElement('article');e.className='batch';
@@ -64,8 +67,13 @@ function batches(){
   const copy=document.createElement('button');copy.type='button';copy.textContent='ChatGPT用にコピー';
   const save=document.createElement('a');save.href=b.url;save.download=b.id+'.png';save.textContent='この画像を保存';
   const status=document.createElement('p');status.className='batch-status';status.setAttribute('role','status');
-  copy.onclick=()=>copyBatchImage(b,copy,status);actions.append(copy,save);e.append(preview,label,actions,status);out.append(e);
+  const combined=document.createElement('button');combined.type='button';combined.textContent='コピーしてChatGPTを開く';combined.onclick=()=>copyBatchImage(b,combined,status,true);
+  copy.className='sub';copy.onclick=()=>copyBatchImage(b,copy,status);actions.append(combined,copy,save);e.append(preview,label,actions,status);out.append(e);
  });
+}
+function batches(){
+ if(globalThis.OisoWorkflow&&bridge.online){OisoWorkflow.prepare().catch(e=>$('analysis-status').textContent='画像を準備できませんでした。'+e.message);return;}
+ S.b=[];const n=+$('per').value;for(let i=0;i<S.r.length;i+=n)S.b.push(batch(S.r.slice(i,i+n),S.b.length));renderBatches();
 }
 function renderResults(rows){
  const out=$('results');out.innerHTML='';S.records=rows.map(row=>({...row}));updateNextReceiptButtons();
@@ -97,7 +105,7 @@ async function analyzeWithBridge(){
  }catch(error){alert(`解析に失敗しました: ${error.message}。保存済みの画像は再実行時に再利用します。`)}
  finally{analyzing=false;button.innerHTML='<i data-lucide="bot"></i> 追加した画像を解析';render()}
 }
-input.onchange=e=>{add(e.target.files);e.target.value=''};['dragenter','dragover'].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>add(e.dataTransfer.files));make.onclick=batches;manifest.onclick=()=>dl(JSON.stringify({format:'oiso2-manifest',receipts:S.r.map(x=>({receiptId:x.id,relayId:x.relayId||null,fileName:x.name,batchId:S.b.find(b=>b.items.includes(x))?.id||null}))},null,2),'oiso2_manifest.json','application/json');$('copy').onclick=async()=>{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='コピーしました'};$('json').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),a=Array.isArray(d)?d:d.records;if(!Array.isArray(a)||a.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('レシートのJSON配列またはrecords配列が必要です');if(d.format==='oiso-business-expenses'){document.getElementById('tax-year').value=d.year;document.getElementById('tax-form').value=d.form;}importLedger(a,document.getElementById('ledger-duplicates').value==='update')}catch(err){alert(`読み込み失敗: ${err.message}`)}finally{e.target.value=''}};$('bridge-check').onclick=checkBridge;$('bridge-session').onclick=createMobileSession;$('bridge-import').onclick=importBridgeInbox;$('bridge-analyze').onclick=analyzeWithBridge;globalThis.lucide?.createIcons();
+input.onchange=e=>{add(e.target.files);e.target.value=''};['dragenter','dragover'].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>add(e.dataTransfer.files));make.onclick=batches;manifest.onclick=()=>dl(JSON.stringify({format:'oiso2-manifest',receipts:S.r.map(x=>({receiptId:x.id,relayId:x.relayId||null,fileName:x.name,batchId:S.b.find(b=>b.items.includes(x))?.id||null}))},null,2),'oiso2_manifest.json','application/json');$('copy').onclick=async()=>{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='コピーしました'};$('json').onchange=async e=>{try{const text=await e.target.files[0].text(),d=JSON.parse(text);if(d.format!=='oiso-business-expenses'&&globalThis.OisoWorkflow&&bridge.online){await OisoWorkflow.importText(text);return;}const a=Array.isArray(d)?d:d.records;if(!Array.isArray(a)||a.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('レシートのJSON配列またはrecords配列が必要です');if(d.format==='oiso-business-expenses'){document.getElementById('tax-year').value=d.year;document.getElementById('tax-form').value=d.form;}importLedger(a,document.getElementById('ledger-duplicates').value==='update')}catch(err){alert(`読み込み失敗: ${err.message}`)}finally{e.target.value=''}};$('bridge-check').onclick=checkBridge;$('bridge-session').onclick=createMobileSession;$('bridge-import').onclick=importBridgeInbox;$('bridge-analyze').onclick=analyzeWithBridge;globalThis.lucide?.createIcons();
 
 initTax();
 initLedger();

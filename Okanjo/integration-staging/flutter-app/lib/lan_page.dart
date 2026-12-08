@@ -9,9 +9,11 @@ class LanConnectionPage extends StatefulWidget {
     super.key,
     this.onSendPhotos,
     this.onReceiveResults,
+    this.onConnected,
   });
   final Future<void> Function()? onSendPhotos;
   final VoidCallback? onReceiveResults;
+  final Future<void> Function()? onConnected;
   @override
   State<LanConnectionPage> createState() => _LanConnectionPageState();
 }
@@ -28,6 +30,7 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
       if (lan.pairing != null) {
         await lan.connect();
         status = 'PCに接続しました';
+        await widget.onConnected?.call();
       } else {
         status = '初回はPCのOaisoで「スマホで読むコードを表示」を押してください';
       }
@@ -63,6 +66,7 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
         await lan.pair(qr);
         await lan.connect();
         status = 'PCに接続しました。次回から読み取りは不要です。';
+        await widget.onConnected?.call();
       });
   }
 
@@ -72,7 +76,7 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text('Oaiso 0.2.8 · 本体統合版', style: TextStyle(fontSize: 14)),
+        const Text('Oaiso 0.2.9 · 本体統合版', style: TextStyle(fontSize: 14)),
         const Icon(Icons.devices, size: 64),
         const SizedBox(height: 24),
         const Text(
@@ -103,6 +107,7 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
               : () => run(() async {
                   await lan.connect();
                   status = 'PCに再接続しました';
+                  await widget.onConnected?.call();
                 }),
           child: const Text('保存したPCに再接続'),
         ),
@@ -153,7 +158,9 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
             icon: const Icon(Icons.qr_code_scanner),
             label: const Text('④ PCの結果コードを読む'),
           ),
-        const Text('PCの④で表示した結果受信用のコードを読み取ります。初回接続のコードではありません。'),
+        const Text(
+          'PCで回答を取り込んだら、同じWi-Fiでホームを開くか、上の再接続ボタンを押すと未確定の結果を受信できます。結果コードの読み取りも引き続き利用できます。',
+        ),
       ],
     ),
   );

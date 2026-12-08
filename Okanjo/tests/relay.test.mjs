@@ -66,7 +66,7 @@ test('Bridge UI, JSON preflight, origin protection, inbox and mock CSV work end 
   const listener = createServer(); listener.listen(0, '127.0.0.1'); await once(listener, 'listening');
   const port = listener.address().port; await new Promise(resolve => listener.close(resolve));
   const child = spawn(process.execPath, [fileURLToPath(new URL('../デスクトップ/OISO/oiso2/bridge/index.mjs', import.meta.url))], {
-    cwd: dir, windowsHide: true, env: { ...process.env, PORT: String(port), COMMON_RELAY_URL: '', COMMON_RELAY_DEVICE_TOKEN: '', DISCORD_BOT_TOKEN: '', DISCORD_CHANNEL_ID: '', ANALYZER_MODE: 'mock', AUTO_ANALYZE: 'false' }
+    cwd: dir, windowsHide: true, env: { ...process.env, PORT: String(port), LAN_PORT: '0', LAN_ADMIN_PORT: '0', LAN_DISCOVERY_PORT: '0', RESULT_SHARE_PORT: '0', COMMON_RELAY_URL: '', COMMON_RELAY_DEVICE_TOKEN: '', DISCORD_BOT_TOKEN: '', DISCORD_CHANNEL_ID: '', ANALYZER_MODE: 'mock', AUTO_ANALYZE: 'false' }
   });
   t.after(async () => { if (child.exitCode === null) { const closed = once(child, 'exit'); child.kill(); await closed; } await rm(dir, { recursive: true, force: true }); });
   await new Promise((resolve, reject) => {
@@ -78,13 +78,15 @@ test('Bridge UI, JSON preflight, origin protection, inbox and mock CSV work end 
   });
   const base = `http://127.0.0.1:${port}`;
   assert.match(await (await fetch(base)).text(), /OISO2/);
-  for (const asset of ['tax.js', 'tax-ui.js']) {
+  assert.equal((await fetch(base + '/landing.html')).status, 200);
+  assert.equal((await fetch(base + '/index.html')).status, 200);
+  for (const asset of ['tax.js', 'tax-ui.js', 'analysis-workflow.js']) {
     const response = await fetch(`${base}/${asset}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /javascript/);
   }
   const preflight = await fetch(`${base}/api/analyze`, { method: 'OPTIONS', headers: { Origin: 'http://127.0.0.1:4174', 'Access-Control-Request-Headers': 'content-type' } });
-  assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('access-control-allow-headers'), 'Content-Type');
+  assert.equal(preflight.status, 204); assert.match(preflight.headers.get('access-control-allow-headers'), /(?:^|,\s*)Content-Type(?:,|$)/i);
   assert.equal((await fetch(`${base}/api/mobile-sessions`, { method: 'POST', headers: { Origin: 'https://example.com' } })).status, 403);
   const inbox = await (await fetch(`${base}/api/inbox`)).json(); assert.equal(inbox.receipts.length, 1);
   const response = await fetch(`${base}/api/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:4174' }, body: JSON.stringify({ ids: ['R-TEST'] }) });

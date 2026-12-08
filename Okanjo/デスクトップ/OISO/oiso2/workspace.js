@@ -48,7 +48,7 @@ async function initWorkspace(){
  try{
   const rows=await workspaceTransaction('readonly');
   const restored=[];
-  for(const row of rows||[]){const item=await load(row.file);Object.assign(item,{id:row.id,name:row.name,relayId:row.relayId,sourceLanId:row.sourceLanId});restored.push(item);}
+  for(const row of rows||[]){const item=await load(row.file);Object.assign(item,{id:row.id,name:row.name,relayId:row.relayId,sourceLanId:row.sourceLanId||row.lanId});restored.push(item);}
   S.r=restored;render();workspaceReady=true;
   $('workspace-status').textContent=restored.length?`${restored.length}枚の画像を復元しました。`:'画像一覧はこのブラウザーに自動保存されます。';
  }catch(error){$('workspace-status').textContent=`画像の保存・復元を停止しています。元の保存内容は変更しません: ${error.message}`;}
@@ -59,5 +59,5 @@ document.querySelectorAll('[data-next-receipts]').forEach(button=>button.onclick
 document.getElementById('work-restore').onclick=async()=>{try{
  const history=await workspaceTransaction('readonly',null,'history')||[];const entry=history.find(r=>r.id===$('work-history').value);if(!entry)return;
  if(!await nextReceipts(true))return;
- const images=[];for(const saved of entry.images){images.push(Object.assign(await load(saved.file),saved));}S.r=images;setCurrentResults(entry.resultIds);render();document.dispatchEvent(new Event('oiso-work-changed'));setWorkSwitchStatus('保存した作業を開きました。');
+ const images=[];for(const saved of entry.images){images.push(Object.assign(await load(saved.file),saved));}S.r=images;for(const item of S.r)item.sourceLanId||=item.lanId;setCurrentResults(entry.resultIds);render();document.dispatchEvent(new Event('oiso-work-changed'));setWorkSwitchStatus('保存した作業を開きました。');
 }catch(e){setWorkSwitchStatus('以前の作業を開けませんでした。'+e.message);}};

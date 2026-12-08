@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes,createHash,timingSafeEqual,X509Certificate} from 'node:crypto';
 import selfsigned from 'selfsigned';
 import QRCode from 'qrcode';
+import {createAnalysisWorkflow} from '../workflow.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const idPattern=/^[a-f0-9]{32}$/;
@@ -50,6 +51,7 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
   let saveQueue=Promise.resolve();
   const save=()=> { const snapshot=JSON.stringify(state); saveQueue=saveQueue.then(async()=>{ await fs.writeFile(path.join(directory,'state.tmp'),snapshot,{mode:0o600}); await fs.rename(path.join(directory,'state.tmp'),path.join(directory,'state.json')); }); return saveQueue; };
   await save();
+  const workflow=await createAnalysisWorkflow({directory,receipts:()=>state.receipts});
   let pairing=null;
   const ipAddresses=()=>Object.values(os.networkInterfaces()).flat().filter(a=>a && a.family==='IPv4'&&!a.internal).map(a=>a.address);
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
@@ -72,6 +74,8 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
     const auth=(req.headers.authorization||'').replace(/^Bearer /,'');
     const device=state.devices.find(d=>equals(d.hash,digest(auth)));
     if(!device) return send(res,401,{error:'ペアリングが必要です'});
+    if(req.method==='GET'&&url.pathname==='/analysis-results')return send(res,200,workflow.forDevice(device.id));
+    if(req.method==='POST'&&url.pathname==='/analysis-ack'){const b=await readJson(req,512*1024);return send(res,200,await workflow.acknowledge(device.id,b.groupId,b.receiptIds));}
     if(req.method==='GET'&&url.pathname==='/health') return send(res,200,{serverId:state.id});
     if(req.method==='POST'&&url.pathname==='/receipts') {
       const b=await readJson(req);
@@ -157,6 +161,6 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
   await new Promise((resolve,reject)=>{adminServer.once('error',reject);adminServer.listen(adminPort,'127.0.0.1',resolve);});
   await new Promise((resolve,reject)=>{discovery.once('error',reject);discovery.bind(discoveryPort,'0.0.0.0',resolve);});
   if(!quiet)console.log(`Oaiso PC補助画面: http://127.0.0.1:${adminServer.address().port}\nスマホ接続: HTTPS ${publicServer.address().port} / 検出 UDP ${discovery.address().port}`);
-  return {publicServer,adminServer,discovery,state,fingerprint,createPairing:()=>{pairing={secret:token(),expires:Date.now()+300000};return pairing;},close:async()=>{discovery.close();publicServer.closeAllConnections();adminServer.closeAllConnections();await Promise.all([new Promise(r=>publicServer.close(r)),new Promise(r=>adminServer.close(r))]);}};
+  return {publicServer,adminServer,discovery,state,fingerprint,workflow,createPairing:()=>{pairing={secret:token(),expires:Date.now()+300000};return pairing;},close:async()=>{discovery.close();publicServer.closeAllConnections();adminServer.closeAllConnections();await Promise.all([new Promise(r=>publicServer.close(r)),new Promise(r=>adminServer.close(r))]);}};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) start().catch(e=>{console.error(e);process.exitCode=1;});

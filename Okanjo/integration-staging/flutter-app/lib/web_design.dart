@@ -285,7 +285,7 @@ class _HistoryPageState extends State<_HistoryPage> {
           target: 'connection',
           settings: LedgerStore.instance.settings(),
           palette: c,
-          child: const Text('画面右下の「PC接続」からPCの接続コードを読み取れます。写真をPCへ送信し、解析結果を受け取るときも同じWi-Fiに接続してください。'),
+          child: const Text('「レシート保管」の「PC接続・送受信」からPCの接続コードを読み取れます。写真をPCへ送信し、解析結果を受け取るときも同じWi-Fiに接続してください。'),
         ),
         const SizedBox(height: 16),
         if (rows.isEmpty)
@@ -737,6 +737,7 @@ class _ReceiptsPage extends StatelessWidget {
     required this.onShareBatch,
     required this.onSendToPc,
     required this.onReceiveResults,
+    required this.onPcConnection,
     required this.sending,
     required this.sendProgress,
     required this.onAdd,
@@ -747,6 +748,7 @@ class _ReceiptsPage extends StatelessWidget {
   final VoidCallback onShareBatch;
   final VoidCallback onSendToPc;
   final VoidCallback onReceiveResults;
+  final VoidCallback onPcConnection;
   final bool sending;
   final String sendProgress;
   final Future<void> Function(ImageSource) onAdd;
@@ -814,6 +816,11 @@ class _ReceiptsPage extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: onPcConnection,
+                icon: const Icon(Icons.devices_outlined),
+                label: const Text('PC接続・送受信'),
+              ),
               FilledButton.icon(onPressed:photos.isEmpty||sending?null:onSendToPc,icon:const Icon(Icons.send_outlined),label:Text(sending?'PCへ送信中…':'写真をPCへ送信')),
               OutlinedButton.icon(onPressed:onReceiveResults,icon:const Icon(Icons.qr_code_scanner),label:const Text('④ PCの結果コードを読む')),
               if(sendProgress.isNotEmpty) Semantics(liveRegion:true,child:Text(sendProgress)),

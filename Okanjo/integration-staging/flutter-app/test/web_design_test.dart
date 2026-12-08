@@ -21,6 +21,11 @@ void main() {
           const MethodChannel('plugins.flutter.io/path_provider'),
           (_) async => directory.path,
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          (_) async => null,
+        );
     await LedgerStore.instance.init();
     await LedgerStore.instance.saveRecords([
       {
@@ -74,6 +79,15 @@ void main() {
           await tester.tap(find.text('レシート保管'));
           await tester.pumpAndSettle();
           expect(find.text('写真を追加する'), findsOneWidget);
+          if (theme == 'light' && width == 390) {
+            final connect = find.text('PC接続・送受信');
+            await tester.ensureVisible(connect);
+            await tester.tap(connect);
+            await tester.pumpAndSettle();
+            expect(find.text('PCとLAN接続'), findsOneWidget);
+            await tester.pageBack();
+            await tester.pumpAndSettle();
+          }
           expect(tester.takeException(), isNull);
           await tester.tap(find.text('履歴一覧'));
           await tester.pumpAndSettle();

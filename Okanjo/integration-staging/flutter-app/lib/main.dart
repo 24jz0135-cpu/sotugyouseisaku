@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'data_store.dart';
+import 'analysis_transfer.dart';
 import 'result_transfer.dart';
 import 'login_page.dart';
 import 'lan_page.dart';
@@ -218,7 +220,7 @@ class _Shell extends StatefulWidget {
   State<_Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<_Shell> {
+class _ShellState extends State<_Shell> with WidgetsBindingObserver {
   int tab = 0;
   List<Map<String, dynamic>> records = [];
   List<Map<String, dynamic>> reviews = [];
@@ -226,6 +228,7 @@ class _ShellState extends State<_Shell> {
   Map<String, Map<String, dynamic>> receiptStates = {};
   Map<String, dynamic> settings = {};
   bool loading = true;
+  bool receivingAnalysis = false;
   bool sendingPhotos = false;
   String sendProgress = "";
   final picker = ImagePicker();
@@ -233,7 +236,67 @@ class _ShellState extends State<_Shell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed)
+      unawaited(_receiveAnalysisResults());
+  }
+
+  Future<void> _receiveAnalysisResults({bool force = false}) async {
+    if (receivingAnalysis ||
+        !mounted ||
+        (!force && (tab != 0 || ModalRoute.of(context)?.isCurrent != true)))
+      return;
+    receivingAnalysis = true;
+    try {
+      final lan = Lan();
+      await lan.load();
+      if (lan.pairing == null) return;
+      await lan.connect();
+      final report = await receivePendingAnalysis(
+        request: (method, route, body) =>
+            lan.request(method, route, body: body),
+        saveNew: (rows) async {
+          if (!mounted ||
+              (!force &&
+                  (tab != 0 || ModalRoute.of(context)?.isCurrent != true)))
+            throw const FormatException('ホームで再受信してください');
+          return LedgerStore.instance.addReviewResults(rows);
+        },
+      );
+      if (mounted) {
+        await _refreshPhotos();
+        setState(() {
+          reviews = LedgerStore.instance.reviews();
+          records = LedgerStore.instance.records();
+        });
+        if (report.added > 0)
+          _message(
+            'PCから${report.added}件を未確定に追加しました。${report.failed > 0 ? '一部は受取確認待ちです。再接続で確認できます。' : ''}',
+          );
+        else if (force)
+          _message(
+            report.failed > 0
+                ? '一部の結果を受け取れませんでした。PCの状態を確認し、もう一度接続してください。'
+                : 'PCの結果を確認しました。新しい結果はありません。',
+          );
+      }
+    } catch (_) {
+      if (force && mounted)
+        _message('PCの結果を受け取れませんでした。同じWi-FiとPCの起動状態を確認してください。');
+    } finally {
+      receivingAnalysis = false;
+    }
   }
 
   Future<void> _load() async {
@@ -245,7 +308,10 @@ class _ShellState extends State<_Shell> {
       for (final row in await LedgerStore.instance.receipts())
         '${row['path']}': row,
     };
-    if (mounted) setState(() => loading = false);
+    if (mounted) {
+      setState(() => loading = false);
+      unawaited(_receiveAnalysisResults());
+    }
   }
 
   Future<void> _persistRecords() async {
@@ -447,6 +513,7 @@ class _ShellState extends State<_Shell> {
             builder: (_) => LanConnectionPage(
               onSendPhotos: _sendPhotosToPc,
               onReceiveResults: () => _openReviewPage(readCode: true),
+              onConnected: () => _receiveAnalysisResults(force: true),
             ),
           ),
         ),
@@ -515,7 +582,10 @@ class _ShellState extends State<_Shell> {
       bottomNavigationBar: _WebNav(
         palette: widget.palette,
         index: tab > 2 ? 2 : tab,
-        onTap: (v) => setState(() => tab = v),
+        onTap: (v) {
+          setState(() => tab = v);
+          if (v == 0) unawaited(_receiveAnalysisResults());
+        },
       ),
     );
   }
@@ -533,7 +603,7 @@ class _ShellState extends State<_Shell> {
   }
 
   Future<void> _saveReviewWorkflow(List<Map<String, dynamic>> value) async {
-    await LedgerStore.instance.saveReviewWorkflow(value);
+    await LedgerStore.instance.saveReviewWorkflow(value, preserveMissing: true);
     await _refreshPhotos();
     if (mounted)
       setState(() {

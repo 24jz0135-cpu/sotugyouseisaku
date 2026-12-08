@@ -32,6 +32,13 @@ test('pairing, upload dedupe, result roundtrip, backup isolation, revoke and res
     assert.equal((await request('POST','/receipts',{id,image},token)).status,201);
     assert.equal((await request('POST','/receipts',{id,image},token)).status,200);
     assert.equal((await request('POST','/receipts',{id,image},second.body.token)).status,400);
+    const receiptId='R-'+app.state.receipts.find(r=>r.id===id).hash.slice(0,32);
+    const group=(await app.workflow.prepare([{receiptId,lanId:id}],1)).groups[0];
+    await app.workflow.importAnswers(JSON.stringify({groupId:group.id,records:[{receiptId,date:'2026-12-08',vendor:'店',amount:1000,category:'雑費'}]}));
+    assert.equal((await request('GET','/analysis-results')).status,401);
+    assert.equal((await request('GET','/analysis-results',null,second.body.token)).body.groups.length,0);
+    assert.equal((await request('GET','/analysis-results',null,token)).body.groups[0].records.length,1);
+    assert.equal((await request('POST','/analysis-ack',{groupId:group.id,receiptIds:[receiptId]},second.body.token)).status,400);
     const job=await request('POST','/jobs',{ids:[id]},token);
     assert.equal((await request('POST','/jobs',{ids:[id]},token)).body.id,job.body.id);
     const extraId='c'.repeat(32);
@@ -53,6 +60,9 @@ test('pairing, upload dedupe, result roundtrip, backup isolation, revoke and res
     const discovered=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.close();reject(new Error('Discovery timed out'));},3000);socket.on('message',m=>{clearTimeout(timer);socket.close();resolve(JSON.parse(m));});socket.send('OAISO_DISCOVER_V1',app.discovery.address().port,'127.0.0.1');});
     assert.equal(discovered.serverId,app.state.id);
     const fingerprint=app.fingerprint;await app.close();app=await start({directory:dir,port:0,adminPort:0,discoveryPort:0,quiet:true});assert.equal(app.fingerprint,fingerprint);assert.equal((await request('GET','/health',null,token)).status,200);
+    assert.equal((await request('GET','/analysis-results',null,token)).body.groups[0].records.length,1);
+    assert.equal((await request('POST','/analysis-ack',{groupId:group.id,receiptIds:[receiptId]},token)).status,200);
+    assert.equal((await request('GET','/analysis-results',null,token)).body.groups.length,0);
     await fetch(`http://127.0.0.1:${app.adminServer.address().port}/api/revoke`,{method:'POST',headers:{'Content-Type':'application/json','X-Oaiso-Admin':'1'},body:JSON.stringify({id:pair.body.deviceId})});
     assert.equal((await request('GET','/health',null,token)).status,401);
   }finally{if(app)await app.close();await fs.rm(dir,{recursive:true,force:true});}
