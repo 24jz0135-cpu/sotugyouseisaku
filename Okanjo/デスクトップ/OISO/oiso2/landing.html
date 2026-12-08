@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <meta name="description" content="OISOは、レシート写真の整理から内容確認までをスマホとパソコンでお手伝いする経費記録アプリです。">
+  <title>OISO — レシートの整理を、ひとつずつ。</title>
+  <style>
+    :root{color-scheme:light;--paper:#f5f1e8;--surface:#fffdf8;--ink:#29251f;--muted:#746d62;--line:#ded7ca;--brown:#55443a;--brown-dark:#3e3028;--accent:#a64e35;--sage:#607365;--serif:"Yu Mincho","Hiragino Mincho ProN",serif;--sans:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans JP",sans-serif}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.75;-webkit-font-smoothing:antialiased}a{color:inherit}button,a{-webkit-tap-highlight-color:transparent}.wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+    header{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{font-family:var(--serif);font-size:25px;letter-spacing:.13em;text-decoration:none;font-weight:700}.brand small{display:block;margin-top:-7px;font:10px var(--sans);letter-spacing:.16em;color:var(--muted)}nav{display:flex;align-items:center;gap:30px;font-size:13px}nav a{text-decoration:none;color:var(--muted)}nav a:hover{color:var(--ink)}.nav-cta,.button{display:inline-flex;justify-content:center;align-items:center;gap:10px;min-height:48px;padding:0 22px;border:1px solid var(--brown);background:var(--brown);color:#fffdf8;text-decoration:none;font-size:14px;letter-spacing:.04em;transition:background .18s,border-color .18s}.nav-cta{min-height:40px;padding:0 17px;font-size:12px}.nav-cta:hover,.button:hover{background:var(--brown-dark);border-color:var(--brown-dark)}
+    .hero{position:relative;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:36px;padding:76px 0 82px;min-height:570px}.eyebrow{margin:0 0 18px;color:var(--accent);font-size:11px;letter-spacing:.18em;font-weight:700}.hero h1{margin:0;font-family:var(--serif);font-weight:500;font-size:clamp(38px,4vw,52px);line-height:1.48;letter-spacing:.045em}.hero-copy{max-width:510px;margin:21px 0 28px;color:var(--muted);font-size:15px;line-height:2}.hero-actions{display:flex;align-items:center;gap:20px}.text-link{font-size:13px;text-decoration:none;border-bottom:1px solid var(--line);color:var(--muted);padding:8px 0}.text-link:hover{color:var(--ink);border-color:var(--ink)}.hero-note{margin-top:16px;color:#8b8378;font-size:11px}
+    .visual{position:relative;min-height:390px;display:grid;place-items:center}.visual::before{content:"";position:absolute;width:360px;height:360px;border:1px solid #d7cdbd;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}.visual::after{content:"";position:absolute;width:285px;height:285px;border:1px solid #e2d9cb;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}.receipt-stack{position:relative;z-index:1;width:262px;padding:25px;background:var(--surface);border:1px solid var(--line);box-shadow:10px 14px 0 #e9e1d4;transform:rotate(-4deg)}.receipt-top{display:flex;justify-content:space-between;align-items:center;padding-bottom:13px;border-bottom:1px dashed #cfc5b7;font-size:11px;color:var(--muted)}.receipt-mark{width:32px;height:32px;border:1px solid var(--accent);display:grid;place-items:center;color:var(--accent);font-family:var(--serif);font-size:18px}.receipt-title{margin:17px 0 4px;font-family:var(--serif);font-size:20px}.receipt-lines{display:grid;gap:10px;margin:17px 0 21px}.receipt-lines span{height:1px;background:#e7e0d6}.receipt-total{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:11px;color:var(--muted)}.receipt-total b{font-size:18px;color:var(--ink)}.check-card{position:absolute;z-index:2;right:2%;bottom:32px;width:210px;padding:15px 17px;background:#fffdf8;border:1px solid var(--line);box-shadow:4px 6px 0 #e9e1d4}.check-label{display:flex;gap:9px;align-items:center;color:var(--sage);font-size:11px;font-weight:700}.check-icon{display:grid;place-items:center;width:24px;height:24px;border:1px solid #aab9aa;border-radius:50%}.check-card p{margin:8px 0 0;color:var(--muted);font-size:11px}.tiny-bars{display:flex;gap:4px;margin-top:12px}.tiny-bars i{height:4px;flex:1;background:#ded7ca}.tiny-bars i:first-child{background:var(--sage)}
+    .trust{border-block:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:25px 0}.trust-item{padding:0 24px;border-right:1px solid var(--line);text-align:center}.trust-item:last-child{border:0}.trust-item b{display:block;font-family:var(--serif);font-size:17px;font-weight:500}.trust-item span{color:var(--muted);font-size:11px}
+    section.content{padding:92px 0}.section-head{max-width:630px;margin:0 auto 42px;text-align:center}.section-head .eyebrow{margin-bottom:10px}.section-head h2{margin:0;font-family:var(--serif);font-size:clamp(29px,4vw,40px);font-weight:500;line-height:1.5}.section-head p{margin:12px 0 0;color:var(--muted);font-size:14px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.step{min-height:240px;padding:25px;background:var(--surface);border:1px solid var(--line)}.step-num{font-family:var(--serif);font-size:13px;color:var(--accent);letter-spacing:.12em}.step h3{margin:16px 0 8px;font-family:var(--serif);font-size:20px;font-weight:500}.step p{margin:0;color:var(--muted);font-size:13px;line-height:1.9}.step-rule{width:34px;height:1px;margin-top:22px;background:var(--brown)}
+    .feature-band{background:var(--brown);color:#f8f2e8}.feature-inner{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:center;padding:78px 0}.feature-copy .eyebrow{color:#dbad8d}.feature-copy h2{margin:0;font-family:var(--serif);font-size:38px;line-height:1.55;font-weight:500}.feature-copy p{max-width:430px;color:#e0d7cd;font-size:14px;line-height:2}.feature-list{display:grid;gap:12px}.feature{display:grid;grid-template-columns:38px 1fr;gap:14px;align-items:start;padding:16px 18px;border:1px solid #75675d}.feature-symbol{color:#e2ba9c;font-family:var(--serif);font-size:20px}.feature h3{margin:0;font-size:14px;font-weight:600}.feature p{margin:4px 0 0;color:#d7cec4;font-size:12px;line-height:1.8}
+    .closing{padding:92px 0;text-align:center}.closing h2{margin:0;font-family:var(--serif);font-size:clamp(30px,4vw,42px);font-weight:500}.closing p{margin:13px auto 25px;color:var(--muted);font-size:14px}.closing small{display:block;margin-top:14px;color:#8b8378;font-size:11px}footer{padding:22px 0;border-top:1px solid var(--line);color:var(--muted);font-size:11px}.footer-inner{display:flex;justify-content:space-between;gap:20px}.footer-brand{font-family:var(--serif);letter-spacing:.12em;color:var(--ink)}
+    @media(max-width:760px){.wrap{width:min(100% - 36px,540px)}header{height:66px}nav{gap:12px}nav>a:not(.nav-cta){display:none}.hero{grid-template-columns:1fr;padding:52px 0 45px;gap:4px}.hero h1{font-size:42px}.hero-copy{font-size:14px}.visual{min-height:340px}.visual::before{width:300px;height:300px}.visual::after{width:240px;height:240px}.receipt-stack{width:225px;padding:20px}.check-card{right:0;bottom:5px;width:185px}.trust{grid-template-columns:1fr;padding:12px 0}.trust-item{padding:12px;border-right:0;border-bottom:1px solid var(--line)}.trust-item:last-child{border-bottom:0}.trust-item b{font-size:15px}.content{padding:68px 0!important}.section-head{margin-bottom:26px}.steps{grid-template-columns:1fr}.step{min-height:0;padding:21px}.step-rule{margin-top:15px}.feature-inner{grid-template-columns:1fr;gap:30px;padding:58px 0}.feature-copy h2{font-size:31px}.closing{padding:66px 0}.footer-inner{flex-direction:column;gap:5px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="#top" aria-label="OISO ホーム">OISO<small>RECEIPT NOTES</small></a>
+    <nav aria-label="ページ内メニュー"><a href="#how">使い方</a><a href="#features">できること</a><a class="nav-cta" href="./index.html">アプリを開く <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <p class="eyebrow">レシート整理を、もっと落ち着いて。</p>
+        <h1>レシートの整理を、<br>ひとつずつ。</h1>
+        <p class="hero-copy">スマホで撮ったレシートをパソコンへ。読み取り候補を確認して、いつものスマホで仕上げる。日々の経費記録を、わかりやすい手順にまとめました。</p>
+        <div class="hero-actions"><a class="button" href="./index.html">OISOを使ってみる <span aria-hidden="true">→</span></a><a class="text-link" href="#how">使い方を見る</a></div>
+        <p class="hero-note">スマホとパソコンをつないで使う、レシート記録のお手伝いアプリです。</p>
+      </div>
+      <div class="visual" aria-label="レシートと確認状況のイメージ">
+        <div class="receipt-stack"><div class="receipt-top"><span>OISO · RECEIPT</span><span>01 / 03</span></div><div class="receipt-mark">お</div><p class="receipt-title">お買いもの記録</p><div class="receipt-lines"><span></span><span></span><span></span><span></span></div><div class="receipt-total"><span>合計金額</span><b>¥ 1,280</b></div></div>
+        <div class="check-card"><div class="check-label"><span class="check-icon">✓</span> スマホで内容を確認</div><p>店名・日付・金額を見比べて記帳。</p><div class="tiny-bars"><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+    <div class="wrap trust" aria-label="OISOの特徴"><div class="trust-item"><b>撮影はいつものスマホで</b><span>撮った写真をパソコンへ送信</span></div><div class="trust-item"><b>読み取り候補を見比べる</b><span>AIの結果を確認してから進める</span></div><div class="trust-item"><b>最後はスマホで記帳</b><span>内容を直して自分で確認</span></div></div>
+    <section class="content wrap" id="how">
+      <div class="section-head"><p class="eyebrow">HOW IT WORKS</p><h2>写真から記帳まで、<br>順番に進められます。</h2><p>画面の案内に沿って、レシートを一枚ずつ整理できます。</p></div>
+      <div class="steps">
+        <article class="step"><span class="step-num">01 — SEND</span><h3>スマホから写真を送る</h3><p>スマホで撮影したレシートを、同じネットワーク上のパソコンへ送ります。パソコンにある写真も選べます。</p><div class="step-rule"></div></article>
+        <article class="step"><span class="step-num">02 — CHECK</span><h3>読み取り候補を確認する</h3><p>写真をまとめてAIに渡し、店名・日付・金額などの候補を作成。回答を取り込んで、レシートと照らし合わせます。</p><div class="step-rule"></div></article>
+        <article class="step"><span class="step-num">03 — RECORD</span><h3>スマホで仕上げて記帳</h3><p>確認用コードをスマホで読み取り、必要なところを編集。内容を確かめてから記録します。</p><div class="step-rule"></div></article>
+      </div>
+    </section>
+    <section class="feature-band" id="features">
+      <div class="wrap feature-inner">
+        <div class="feature-copy"><p class="eyebrow">MADE FOR EVERYDAY</p><h2>記録を急がず、<br>確かめながら。</h2><p>OISOは、読み取りを自動で確定するのではなく、確認しながら整理するための道具です。いつものスマホとパソコンを使って、自分のペースで進められます。</p></div>
+        <div class="feature-list">
+          <article class="feature"><span class="feature-symbol">01</span><div><h3>途中の作業を保存</h3><p>作業をブラウザーに保存し、あとから開き直せます。</p></div></article>
+          <article class="feature"><span class="feature-symbol">02</span><div><h3>届いた写真をそのまま選択</h3><p>スマホから受け取った画像を、パソコンに保存し直さず作業に追加できます。</p></div></article>
+          <article class="feature"><span class="feature-symbol">03</span><div><h3>読み取り結果を編集</h3><p>店名・日付・金額などを画面上で見直して修正できます。</p></div></article>
+        </div>
+      </div>
+    </section>
+    <section class="closing wrap"><p class="eyebrow">START WITH ONE RECEIPT</p><h2>まずは一枚から、整理してみる。</h2><p>OISOの画面を開いて、案内に沿って進めましょう。</p><a class="button" href="./index.html">OISOを開く <span aria-hidden="true">→</span></a><small>AIの読み取り候補は、必ず元のレシートと照らし合わせてください。</small></section>
+  </main>
+  <footer><div class="wrap footer-inner"><span class="footer-brand">OISO</span><span>レシートの整理と確認をお手伝いします。</span><span>© OISO</span></div></footer>
+</body>
+</html>

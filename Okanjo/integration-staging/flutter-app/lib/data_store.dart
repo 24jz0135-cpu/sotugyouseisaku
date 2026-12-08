@@ -24,7 +24,7 @@ class LedgerStore {
   late Database _db;
   List<Map<String, dynamic>> _recordCache = [];
   bool _ready = false;
-  List<Map<String,dynamic>> _reviewCache=[];
+  List<Map<String, dynamic>> _reviewCache = [];
 
   Future<void> init() async {
     if (_ready) return;
@@ -39,7 +39,9 @@ class LedgerStore {
       p.join(_root.path, 'oaiso.sqlite'),
       version: 3,
       onCreate: (db, version) async {
-        await db.execute('CREATE TABLE review_state(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+        await db.execute(
+          'CREATE TABLE review_state(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)',
+        );
         await db.execute('''CREATE TABLE records (
           id TEXT PRIMARY KEY,
           occurred_at TEXT NOT NULL,
@@ -61,7 +63,10 @@ class LedgerStore {
         )''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if(oldVersion<3) await db.execute('CREATE TABLE review_state(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+        if (oldVersion < 3)
+          await db.execute(
+            'CREATE TABLE review_state(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)',
+          );
         if (oldVersion < 2) {
           await db.execute('''CREATE TABLE IF NOT EXISTS receipts (
             id TEXT PRIMARY KEY,
@@ -74,19 +79,32 @@ class LedgerStore {
         }
       },
     );
-    final savedReviews=await _db.query('review_state',where:'id=1');
-    _reviewCache=savedReviews.isEmpty?_decodeList(_prefs.getString(_reviewsKey)):_decodeList(savedReviews.single['payload'] as String);
-    if(savedReviews.isEmpty) await _db.insert('review_state',{'id':1,'payload':jsonEncode(_reviewCache)});
+    final savedReviews = await _db.query('review_state', where: 'id=1');
+    _reviewCache = savedReviews.isEmpty
+        ? _decodeList(_prefs.getString(_reviewsKey))
+        : _decodeList(savedReviews.single['payload'] as String);
+    if (savedReviews.isEmpty)
+      await _db.insert('review_state', {
+        'id': 1,
+        'payload': jsonEncode(_reviewCache),
+      });
     final existing = await _db.query('records', limit: 1);
     if (existing.isEmpty) {
       final legacy = _decodeList(_prefs.getString(_recordsKey));
       if (legacy.isNotEmpty) await _writeRecords(legacy);
     }
     _recordCache = (await _db.query('records', orderBy: 'occurred_at DESC'))
-        .map((row) => Map<String, dynamic>.from(jsonDecode(row['payload'] as String)))
+        .map(
+          (row) =>
+              Map<String, dynamic>.from(jsonDecode(row['payload'] as String)),
+        )
         .toList();
     for (final file in _receipts.listSync().whereType<File>()) {
-      final rows = await _db.query('receipts', where: 'path = ?', whereArgs: [file.path]);
+      final rows = await _db.query(
+        'receipts',
+        where: 'path = ?',
+        whereArgs: [file.path],
+      );
       if (rows.isEmpty) {
         await _db.insert('receipts', {
           'id': p.basenameWithoutExtension(file.path),
@@ -101,7 +119,8 @@ class LedgerStore {
 
   List<Map<String, dynamic>> records() =>
       _recordCache.map((e) => Map<String, dynamic>.from(e)).toList();
-  List<Map<String, dynamic>> reviews() => _reviewCache.map((r)=>Map<String,dynamic>.from(r)).toList();
+  List<Map<String, dynamic>> reviews() =>
+      _reviewCache.map((r) => Map<String, dynamic>.from(r)).toList();
   Map<String, dynamic> settings() => _decodeMap(_prefs.getString(_settingsKey));
   List<Map<String, dynamic>> presets() =>
       _decodeList(_prefs.getString(_presetsKey));
@@ -109,24 +128,44 @@ class LedgerStore {
 
   Future<void> saveRecords(List<Map<String, dynamic>> value) async {
     await init();
-    final byReceipt={for(final r in value) if(r['receipt_id']!=null) '${r['receipt_id']}':r};
-    final synced=_reviewCache.map((review){
-      final record=byReceipt['${review['receiptId']}'];
-      if(record==null)return Map<String,dynamic>.from(review);
-      return <String,dynamic>{...review,'confirmed':['confirmed','verified','確定済み'].contains(record['status']),'date':'${record['timestamp']??''}'.split('T').first,'vendor':record['vendor_name']??'','amount':'${record['amount']??''}','category':record['category']??'','transaction_type':record['transaction_type']??'expense','payment_method':record['payment_method']??'cash'};
+    final byReceipt = {
+      for (final r in value)
+        if (r['receipt_id'] != null) '${r['receipt_id']}': r,
+    };
+    final synced = _reviewCache.map((review) {
+      final record = byReceipt['${review['receiptId']}'];
+      if (record == null) return Map<String, dynamic>.from(review);
+      return <String, dynamic>{
+        ...review,
+        'confirmed': [
+          'confirmed',
+          'verified',
+          '確定済み',
+        ].contains(record['status']),
+        'date': '${record['timestamp'] ?? ''}'.split('T').first,
+        'vendor': record['vendor_name'] ?? '',
+        'amount': '${record['amount'] ?? ''}',
+        'category': record['category'] ?? '',
+        'transaction_type': record['transaction_type'] ?? 'expense',
+        'payment_method': record['payment_method'] ?? 'cash',
+      };
     }).toList();
-    await _writeRecords(value, reviews:synced);
-    _reviewCache=synced;
+    await _writeRecords(value, reviews: synced);
+    _reviewCache = synced;
     _recordCache = value.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<void> _writeRecords(List<Map<String, dynamic>> value, {List<Map<String,dynamic>>? reviews}) async {
+  Future<void> _writeRecords(
+    List<Map<String, dynamic>> value, {
+    List<Map<String, dynamic>>? reviews,
+  }) async {
     await _db.transaction((txn) async {
       await txn.delete('records');
       final batch = txn.batch();
       for (final record in value) {
         final id = '${record['id'] ?? DateTime.now().microsecondsSinceEpoch}';
-        final timestamp = '${record['timestamp'] ?? DateTime.now().toIso8601String()}';
+        final timestamp =
+            '${record['timestamp'] ?? DateTime.now().toIso8601String()}';
         final normalized = Map<String, dynamic>.from(record)
           ..['id'] = id
           ..['timestamp'] = timestamp
@@ -145,59 +184,145 @@ class LedgerStore {
         });
       }
       await batch.commit(noResult: true);
-      if(reviews!=null)await txn.insert('review_state',{'id':1,'payload':jsonEncode(reviews)},conflictAlgorithm:ConflictAlgorithm.replace);
+      if (reviews != null)
+        await txn.insert('review_state', {
+          'id': 1,
+          'payload': jsonEncode(reviews),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }
 
   Future<List<Map<String, dynamic>>> receipts() async {
     await init();
-    return (await _db.query('receipts', orderBy: 'added_at DESC'))
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+    return (await _db.query(
+      'receipts',
+      orderBy: 'added_at DESC',
+    )).map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<void> setReceiptStatus(String id, String status, {String? error}) async {
+  Future<void> setReceiptStatus(
+    String id,
+    String status, {
+    String? error,
+  }) async {
     await init();
-    await _db.update('receipts', {'status': status, 'last_error': error}, where: 'id = ?', whereArgs: [id]);
+    await _db.update(
+      'receipts',
+      {'status': status, 'last_error': error},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> linkReceipt(String id, String recordId) async {
     await init();
-    await _db.update('receipts', {'status': 'registered', 'linked_record_id': recordId, 'last_error': null}, where: 'id = ?', whereArgs: [id]);
+    await _db.update(
+      'receipts',
+      {
+        'status': 'registered',
+        'linked_record_id': recordId,
+        'last_error': null,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
+
   Future<void> saveReviews(List<Map<String, dynamic>> value) async {
     await init();
-    await _db.insert('review_state',{'id':1,'payload':jsonEncode(value)},conflictAlgorithm:ConflictAlgorithm.replace);
-    _reviewCache=value.map((r)=>Map<String,dynamic>.from(r)).toList();
+    await _db.insert('review_state', {
+      'id': 1,
+      'payload': jsonEncode(value),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    _reviewCache = value.map((r) => Map<String, dynamic>.from(r)).toList();
   }
 
   /// Save candidate edits and their ledger status in the same SQLite transaction.
-  Future<void> saveReviewWorkflow(List<Map<String,dynamic>> value) async {
+  Future<void> saveReviewWorkflow(List<Map<String, dynamic>> value) async {
     await init();
-    final next=_recordCache.map((r)=>Map<String,dynamic>.from(r)).toList();
-    final ids=<String>{};
+    final next = _recordCache.map((r) => Map<String, dynamic>.from(r)).toList();
+    final ids = <String>{};
     await _db.transaction((tx) async {
-      for(final review in value){
-        final id='${review['receiptId']??''}';
-        if(id.isEmpty||!ids.add(id))throw const FormatException('レシートIDが空欄または重複しています');
-        final approved=review['confirmed']==true;
-        final date='${review['date']??''}';final parsed=DateTime.tryParse(date);
-        final validDate=parsed!=null&&RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)&&parsed.toIso8601String().substring(0,10)==date;
-        final amount=int.tryParse('${review['amount']??''}');
-        if(approved&&(!validDate||amount==null||'${review['vendor']??''}'.trim().isEmpty||'${review['category']??''}'.trim().isEmpty))throw const FormatException('日付・店舗名・金額・科目を修正してください');
-        final index=next.indexWhere((r)=>r['receipt_id']==id);
-        final existing=index<0?<String,dynamic>{}:next[index];
-        final receipt=await tx.query('receipts',where:'id=?',whereArgs:[id],limit:1);
-        final kind='${review['transaction_type']??'expense'}';
-        final timestamp=validDate?'${date}T00:00:00.000':existing['timestamp']??DateTime.now().toIso8601String();
-        final record=<String,dynamic>{...existing,'id':existing['id']??'review:$id','receipt_id':id,'timestamp':timestamp,'sensor_type':'AI_REVIEW','raw_text':review['vendor'],'vendor_name':review['vendor']??'店舗未確認','amount':amount??0,'category':review['category']??'','transaction_type':['income','purchase','expense'].contains(kind)?kind:'expense','payment_method':review['payment_method']??'cash','status':approved?'confirmed':'pending',if(receipt.isNotEmpty)'image_path':receipt.single['path']};
-        await tx.insert('records',{'id':record['id'],'occurred_at':timestamp,'transaction_type':record['transaction_type'],'payment_method':record['payment_method'],'amount':record['amount'],'category':record['category'],'status':record['status'],'receipt_path':record['image_path'],'payload':jsonEncode(record)},conflictAlgorithm:ConflictAlgorithm.replace);
-        if(index<0){next.insert(0,record);}else{next[index]=record;}
-        await tx.update('receipts',{'status':approved?'registered':'needs_review','linked_record_id':approved?record['id']:null},where:'id=?',whereArgs:[id]);
+      for (final review in value) {
+        final id = '${review['receiptId'] ?? ''}';
+        if (id.isEmpty || !ids.add(id))
+          throw const FormatException('レシートIDが空欄または重複しています');
+        final approved = review['confirmed'] == true;
+        final date = '${review['date'] ?? ''}';
+        final parsed = DateTime.tryParse(date);
+        final validDate =
+            parsed != null &&
+            RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) &&
+            parsed.toIso8601String().substring(0, 10) == date;
+        final amount = int.tryParse('${review['amount'] ?? ''}');
+        if (approved &&
+            (!validDate ||
+                amount == null ||
+                '${review['vendor'] ?? ''}'.trim().isEmpty ||
+                '${review['category'] ?? ''}'.trim().isEmpty))
+          throw const FormatException('日付・店舗名・金額・科目を修正してください');
+        final index = next.indexWhere((r) => r['receipt_id'] == id);
+        final existing = index < 0 ? <String, dynamic>{} : next[index];
+        final receipt = await tx.query(
+          'receipts',
+          where: 'id=?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        final kind = '${review['transaction_type'] ?? 'expense'}';
+        final timestamp = validDate
+            ? '${date}T00:00:00.000'
+            : existing['timestamp'] ?? DateTime.now().toIso8601String();
+        final record = <String, dynamic>{
+          ...existing,
+          'id': existing['id'] ?? 'review:$id',
+          'receipt_id': id,
+          'timestamp': timestamp,
+          'sensor_type': 'AI_REVIEW',
+          'raw_text': review['vendor'],
+          'vendor_name': review['vendor'] ?? '店舗未確認',
+          'amount': amount ?? 0,
+          'category': review['category'] ?? '',
+          'transaction_type': ['income', 'purchase', 'expense'].contains(kind)
+              ? kind
+              : 'expense',
+          'payment_method': review['payment_method'] ?? 'cash',
+          'status': approved ? 'confirmed' : 'pending',
+          if (receipt.isNotEmpty) 'image_path': receipt.single['path'],
+        };
+        await tx.insert('records', {
+          'id': record['id'],
+          'occurred_at': timestamp,
+          'transaction_type': record['transaction_type'],
+          'payment_method': record['payment_method'],
+          'amount': record['amount'],
+          'category': record['category'],
+          'status': record['status'],
+          'receipt_path': record['image_path'],
+          'payload': jsonEncode(record),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        if (index < 0) {
+          next.insert(0, record);
+        } else {
+          next[index] = record;
+        }
+        await tx.update(
+          'receipts',
+          {
+            'status': approved ? 'registered' : 'needs_review',
+            'linked_record_id': approved ? record['id'] : null,
+          },
+          where: 'id=?',
+          whereArgs: [id],
+        );
       }
-      await tx.insert('review_state',{'id':1,'payload':jsonEncode(value)},conflictAlgorithm:ConflictAlgorithm.replace);
+      await tx.insert('review_state', {
+        'id': 1,
+        'payload': jsonEncode(value),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
-    _recordCache=next;_reviewCache=value.map((r)=>Map<String,dynamic>.from(r)).toList();
+    _recordCache = next;
+    _reviewCache = value.map((r) => Map<String, dynamic>.from(r)).toList();
   }
 
   Future<void> saveSettings(Map<String, dynamic> value) async =>
@@ -460,4 +585,5 @@ class LedgerStore {
   }
 }
 
-int _asInt(dynamic value) => value is num ? value.round() : int.tryParse('$value') ?? 0;
+int _asInt(dynamic value) =>
+    value is num ? value.round() : int.tryParse('$value') ?? 0;

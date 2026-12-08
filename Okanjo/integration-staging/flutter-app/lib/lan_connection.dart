@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -111,6 +112,15 @@ class Lan {
         '接続用ではないコードです。PCの「スマホで読むコードを表示」で作ったコードを読み取ってください。',
       );
     }
+    var clientId = await storage.read(key: 'oiso2-lan-client-id');
+    if (clientId == null || !RegExp(r'^[a-f0-9]{32}$').hasMatch(clientId)) {
+      final random = math.Random.secure();
+      clientId = List<int>.generate(
+        16,
+        (_) => random.nextInt(256),
+      ).map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+      await storage.write(key: 'oiso2-lan-client-id', value: clientId);
+    }
     if (c['host'] is! String ||
         !privateAddress(c['host']) ||
         c['port'] is! int ||
@@ -126,10 +136,19 @@ class Lan {
     }
     // The PC enforces the one-time secret and its five-minute expiry.
     // A phone clock mismatch must not reject an otherwise valid code.
+    final previous = pairing;
     final result = await request(
       'POST',
       '/pair',
-      body: {'secret': c['secret'], 'name': 'Oaiso Android'},
+      body: {
+        'secret': c['secret'],
+        'name': 'Oaiso Android',
+        'clientId': clientId,
+        if (previous?['serverId'] == c['serverId']) ...{
+          'previousDeviceId': previous?['deviceId'],
+          'previousToken': previous?['token'],
+        },
+      },
       connection: Map<String, dynamic>.from(c),
     );
     if (result['serverId'] != c['serverId']) {

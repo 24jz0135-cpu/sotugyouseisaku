@@ -5,7 +5,11 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'lan_connection.dart';
 
 class LanConnectionPage extends StatefulWidget {
-  const LanConnectionPage({super.key, this.onSendPhotos,this.onReceiveResults});
+  const LanConnectionPage({
+    super.key,
+    this.onSendPhotos,
+    this.onReceiveResults,
+  });
   final Future<void> Function()? onSendPhotos;
   final VoidCallback? onReceiveResults;
   @override
@@ -142,8 +146,13 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
             label: const Text('レシートの写真をPCへ送る'),
           ),
         const Text('送った写真はPCの「スマホから届いた写真」で確認できます。'),
-        const SizedBox(height:20),
-        if(widget.onReceiveResults!=null) FilledButton.icon(onPressed:busy?null:widget.onReceiveResults,icon:const Icon(Icons.qr_code_scanner),label:const Text('④ PCの結果コードを読む')),
+        const SizedBox(height: 20),
+        if (widget.onReceiveResults != null)
+          FilledButton.icon(
+            onPressed: busy ? null : widget.onReceiveResults,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('④ PCの結果コードを読む'),
+          ),
         const Text('PCの④で表示した結果受信用のコードを読み取ります。初回接続のコードではありません。'),
       ],
     ),

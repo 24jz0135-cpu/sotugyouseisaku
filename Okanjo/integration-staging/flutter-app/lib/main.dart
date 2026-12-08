@@ -226,8 +226,8 @@ class _ShellState extends State<_Shell> {
   Map<String, Map<String, dynamic>> receiptStates = {};
   Map<String, dynamic> settings = {};
   bool loading = true;
-  bool sendingPhotos=false;
-  String sendProgress="";
+  bool sendingPhotos = false;
+  String sendProgress = "";
   final picker = ImagePicker();
 
   @override
@@ -242,21 +242,23 @@ class _ShellState extends State<_Shell> {
     settings = LedgerStore.instance.settings();
     photos = await LedgerStore.instance.photos();
     receiptStates = {
-      for (final row in await LedgerStore.instance.receipts()) '${row['path']}': row,
+      for (final row in await LedgerStore.instance.receipts())
+        '${row['path']}': row,
     };
     if (mounted) setState(() => loading = false);
   }
 
   Future<void> _persistRecords() async {
     await LedgerStore.instance.saveRecords(records);
-    reviews=LedgerStore.instance.reviews();
+    reviews = LedgerStore.instance.reviews();
     if (mounted) setState(() {});
   }
 
   Future<void> _refreshPhotos() async {
     photos = await LedgerStore.instance.photos();
     receiptStates = {
-      for (final row in await LedgerStore.instance.receipts()) '${row['path']}': row,
+      for (final row in await LedgerStore.instance.receipts())
+        '${row['path']}': row,
     };
     if (mounted) setState(() {});
   }
@@ -368,32 +370,57 @@ class _ShellState extends State<_Shell> {
   }
 
   Future<void> _shareReceiptBatch() async {
-    final pending = photos.where((file) {
-      final status = '${receiptStates[file.path]?['status'] ?? 'unprocessed'}';
-      return status == 'unprocessed' || status == 'failed';
-    }).take(10).toList();
+    final pending = photos
+        .where((file) {
+          final status =
+              '${receiptStates[file.path]?['status'] ?? 'unprocessed'}';
+          return status == 'unprocessed' || status == 'failed';
+        })
+        .take(10)
+        .toList();
     if (pending.isEmpty) {
       _message('共有できる未解析レシートがありません');
       return;
     }
-    await SharePlus.instance.share(ShareParams(
-      files: pending.map((file) => XFile(file.path)).toList(),
-      text: 'レシート画像を1枚ずつ読み取り、CSVのみを返してください。列は receiptId,date,vendor,amount,category,transactionType,paymentMethod,confidence。金額は税込円、日付はYYYY-MM-DD。売上はincome、仕入はpurchase、経費はexpense、現金はcash、掛はcredit。読めない値は空欄にしてください。',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: pending.map((file) => XFile(file.path)).toList(),
+        text:
+            'レシート画像を1枚ずつ読み取り、CSVのみを返してください。列は receiptId,date,vendor,amount,category,transactionType,paymentMethod,confidence。金額は税込円、日付はYYYY-MM-DD。売上はincome、仕入はpurchase、経費はexpense、現金はcash、掛はcredit。読めない値は空欄にしてください。',
+      ),
+    );
   }
+
   Future<void> _exportLedgerCsv() async {
     final rows = <String>[
       'date,transaction_type,payment_method,vendor,amount,category,status,receipt_id',
       ...records.map((r) {
         final date = '${r['timestamp'] ?? ''}'.split('T').first;
-        final values = [date, r['transaction_type'] ?? 'expense', r['payment_method'] ?? 'cash', r['vendor_name'] ?? '', r['amount'] ?? 0, r['category'] ?? '', r['status'] ?? 'pending', r['receipt_id'] ?? ''];
+        final values = [
+          date,
+          r['transaction_type'] ?? 'expense',
+          r['payment_method'] ?? 'cash',
+          r['vendor_name'] ?? '',
+          r['amount'] ?? 0,
+          r['category'] ?? '',
+          r['status'] ?? 'pending',
+          r['receipt_id'] ?? '',
+        ];
         return values.map((v) => '"${'$v'.replaceAll('"', '""')}"').join(',');
       }),
     ];
-    final file = File(p.join((await getTemporaryDirectory()).path, 'oaiso-ledger-${DateTime.now().year}.csv'));
+    final file = File(
+      p.join(
+        (await getTemporaryDirectory()).path,
+        'oaiso-ledger-${DateTime.now().year}.csv',
+      ),
+    );
     await file.writeAsString('\uFEFF${rows.join('\r\n')}');
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: 'Oaiso帳簿データCSV'));
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], text: 'Oaiso帳簿データCSV'),
+    );
   }
+
   void _message(String text) {
     if (mounted)
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -415,15 +442,25 @@ class _ShellState extends State<_Shell> {
       _ReceiptsPage(
         photos: photos,
         receiptStates: receiptStates,
+        onPcConnection: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => LanConnectionPage(
+              onSendPhotos: _sendPhotosToPc,
+              onReceiveResults: () => _openReviewPage(readCode: true),
+            ),
+          ),
+        ),
         onShareBatch: _shareReceiptBatch,
         onSendToPc: _sendPhotosToPc,
-        onReceiveResults:()=>_openReviewPage(readCode:true),
+        onReceiveResults: () => _openReviewPage(readCode: true),
         sending: sendingPhotos,
         sendProgress: sendProgress,
         onAdd: _addPhoto,
         onDelete: (file) async {
           await LedgerStore.instance.deletePhoto(file.path);
-          for (final record in records.where((r) => r['image_path'] == file.path)) {
+          for (final record in records.where(
+            (r) => r['image_path'] == file.path,
+          )) {
             record['image_path'] = null;
           }
           await _persistRecords();
@@ -440,16 +477,9 @@ class _ShellState extends State<_Shell> {
         },
         onAdd: () => _showAddRecord(),
       ),
-      ReceiptReviewPage(
-        reviews: reviews,
-        onChange: _saveReviewWorkflow,
-      ),
+      ReceiptReviewPage(reviews: reviews, onChange: _saveReviewWorkflow),
     ];
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LanConnectionPage(onSendPhotos:_sendPhotosToPc,onReceiveResults:()=>_openReviewPage(readCode:true)))),
-        icon: const Icon(Icons.qr_code_scanner), label: const Text('PC接続'),
-      ),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(76),
         child: _WebHeader(
@@ -490,30 +520,67 @@ class _ShellState extends State<_Shell> {
     );
   }
 
-  void _openReviewPage({bool readCode=false}) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptReviewPage(
-      readCodeOnOpen:readCode,
-      reviews: reviews,
-      onChange: _saveReviewWorkflow,
-    )));
+  void _openReviewPage({bool readCode = false}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReceiptReviewPage(
+          readCodeOnOpen: readCode,
+          reviews: reviews,
+          onChange: _saveReviewWorkflow,
+        ),
+      ),
+    );
   }
-  Future<void> _saveReviewWorkflow(List<Map<String,dynamic>> value) async {
+
+  Future<void> _saveReviewWorkflow(List<Map<String, dynamic>> value) async {
     await LedgerStore.instance.saveReviewWorkflow(value);
     await _refreshPhotos();
-    if(mounted)setState((){reviews=LedgerStore.instance.reviews();records=LedgerStore.instance.records();});
+    if (mounted)
+      setState(() {
+        reviews = LedgerStore.instance.reviews();
+        records = LedgerStore.instance.records();
+      });
   }
+
   Future<void> _showAddRecord([Map<String, dynamic>? existing]) async {
-    final vendor = TextEditingController(text: existing?['vendor_name']?.toString() ?? '');
-    final amount = TextEditingController(text: existing?['amount']?.toString() ?? '');
-    final category = TextEditingController(text: existing?['category']?.toString() ?? '');
+    final vendor = TextEditingController(
+      text: existing?['vendor_name']?.toString() ?? '',
+    );
+    final amount = TextEditingController(
+      text: existing?['amount']?.toString() ?? '',
+    );
+    final category = TextEditingController(
+      text: existing?['category']?.toString() ?? '',
+    );
     var transactionType = '${existing?['transaction_type'] ?? 'expense'}';
     var paymentMethod = '${existing?['payment_method'] ?? 'cash'}';
-    var occurredAt = DateTime.tryParse('${existing?['timestamp'] ?? ''}') ?? DateTime.now();
+    var occurredAt =
+        DateTime.tryParse('${existing?['timestamp'] ?? ''}') ?? DateTime.now();
     const categories = <String>[
-      '売上高', '仕入高', '租税公課', '荷造運賃', '水道光熱費', '旅費交通費',
-      '通信費', '広告宣伝費', '接待交際費', '損害保険料', '修繕費', '消耗品費',
-      '福利厚生費', '給料賃金', '外注工賃', '利子割引料', '地代家賃', '貸倒金',
-      '減価償却費', '車両費', '新聞図書費', '研修費', '雑費', 'その他',
+      '売上高',
+      '仕入高',
+      '租税公課',
+      '荷造運賃',
+      '水道光熱費',
+      '旅費交通費',
+      '通信費',
+      '広告宣伝費',
+      '接待交際費',
+      '損害保険料',
+      '修繕費',
+      '消耗品費',
+      '福利厚生費',
+      '給料賃金',
+      '外注工賃',
+      '利子割引料',
+      '地代家賃',
+      '貸倒金',
+      '減価償却費',
+      '車両費',
+      '新聞図書費',
+      '研修費',
+      '雑費',
+      'その他',
     ];
     final result = await showDialog<Map<String, String>>(
       context: context,
@@ -523,65 +590,116 @@ class _ShellState extends State<_Shell> {
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                DropdownButtonFormField<String>(
-                  value: transactionType,
-                  decoration: const InputDecoration(labelText: '取引種別'),
-                  items: const [
-                    DropdownMenuItem(value: 'income', child: Text('売上')),
-                    DropdownMenuItem(value: 'purchase', child: Text('仕入')),
-                    DropdownMenuItem(value: 'expense', child: Text('経費')),
-                  ],
-                  onChanged: (v) => refresh(() => transactionType = v ?? 'expense'),
-                ),
-                TextField(controller: vendor, decoration: const InputDecoration(labelText: '取引先・内容')),
-                TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '金額（円・税込、返金はマイナス）')),
-                DropdownButtonFormField<String>(
-                  value: categories.contains(category.text) ? category.text : 'その他',
-                  decoration: const InputDecoration(labelText: '科目'),
-                  items: categories.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-                  onChanged: (v) => category.text = v ?? 'その他',
-                ),
-                DropdownButtonFormField<String>(
-                  value: paymentMethod,
-                  decoration: const InputDecoration(labelText: '決済方法'),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('現金・即時決済')),
-                    DropdownMenuItem(value: 'credit', child: Text('掛・後払い')),
-                  ],
-                  onChanged: (v) => refresh(() => paymentMethod = v ?? 'cash'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('取引日'),
-                  subtitle: Text('${occurredAt.year}-${occurredAt.month.toString().padLeft(2, '0')}-${occurredAt.day.toString().padLeft(2, '0')}'),
-                  trailing: const Icon(Icons.calendar_month),
-                  onTap: () async {
-                    final picked = await showDatePicker(context: ctx, initialDate: occurredAt, firstDate: DateTime(2000), lastDate: DateTime(2100));
-                    if (picked != null) refresh(() => occurredAt = picked);
-                  },
-                ),
-                const Align(alignment: Alignment.centerLeft, child: Text('税込金額で記録します。税区分や掛の入金・支払管理は今後の帳簿拡張で扱います。', style: TextStyle(fontSize: 11))),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: transactionType,
+                    decoration: const InputDecoration(labelText: '取引種別'),
+                    items: const [
+                      DropdownMenuItem(value: 'income', child: Text('売上')),
+                      DropdownMenuItem(value: 'purchase', child: Text('仕入')),
+                      DropdownMenuItem(value: 'expense', child: Text('経費')),
+                    ],
+                    onChanged: (v) =>
+                        refresh(() => transactionType = v ?? 'expense'),
+                  ),
+                  TextField(
+                    controller: vendor,
+                    decoration: const InputDecoration(labelText: '取引先・内容'),
+                  ),
+                  TextField(
+                    controller: amount,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '金額（円・税込、返金はマイナス）',
+                    ),
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: categories.contains(category.text)
+                        ? category.text
+                        : 'その他',
+                    decoration: const InputDecoration(labelText: '科目'),
+                    items: categories
+                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                        .toList(),
+                    onChanged: (v) => category.text = v ?? 'その他',
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: paymentMethod,
+                    decoration: const InputDecoration(labelText: '決済方法'),
+                    items: const [
+                      DropdownMenuItem(value: 'cash', child: Text('現金・即時決済')),
+                      DropdownMenuItem(value: 'credit', child: Text('掛・後払い')),
+                    ],
+                    onChanged: (v) =>
+                        refresh(() => paymentMethod = v ?? 'cash'),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('取引日'),
+                    subtitle: Text(
+                      '${occurredAt.year}-${occurredAt.month.toString().padLeft(2, '0')}-${occurredAt.day.toString().padLeft(2, '0')}',
+                    ),
+                    trailing: const Icon(Icons.calendar_month),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: occurredAt,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) refresh(() => occurredAt = picked);
+                    },
+                  ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '税込金額で記録します。税区分や掛の入金・支払管理は今後の帳簿拡張で扱います。',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('キャンセル')),
-            FilledButton(onPressed: () {
-              final parsedAmount = int.tryParse(amount.text.replaceAll(',', '').trim());
-              if (vendor.text.trim().isEmpty || parsedAmount == null || parsedAmount == 0) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('取引先・内容と金額を入力してください。返品・返金はマイナスで入力します')));
-                return;
-              }
-              Navigator.pop(ctx, {
-                'vendor': vendor.text.trim(),
-                'amount': '$parsedAmount',
-                'category': category.text.trim().isEmpty ? 'その他' : category.text.trim(),
-                'transaction_type': transactionType,
-                'payment_method': paymentMethod,
-                'timestamp': DateTime(occurredAt.year, occurredAt.month, occurredAt.day).toIso8601String(),
-              });
-            }, child: const Text('保存')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('キャンセル'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsedAmount = int.tryParse(
+                  amount.text.replaceAll(',', '').trim(),
+                );
+                if (vendor.text.trim().isEmpty ||
+                    parsedAmount == null ||
+                    parsedAmount == 0) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('取引先・内容と金額を入力してください。返品・返金はマイナスで入力します'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, {
+                  'vendor': vendor.text.trim(),
+                  'amount': '$parsedAmount',
+                  'category': category.text.trim().isEmpty
+                      ? 'その他'
+                      : category.text.trim(),
+                  'transaction_type': transactionType,
+                  'payment_method': paymentMethod,
+                  'timestamp': DateTime(
+                    occurredAt.year,
+                    occurredAt.month,
+                    occurredAt.day,
+                  ).toIso8601String(),
+                });
+              },
+              child: const Text('保存'),
+            ),
           ],
         ),
       ),
@@ -614,6 +732,7 @@ class _ShellState extends State<_Shell> {
     }
     await _persistRecords();
   }
+
   void _openThemeSettings() => Navigator.push(
     context,
     MaterialPageRoute(
@@ -633,14 +752,25 @@ class _ShellState extends State<_Shell> {
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text('使い方'),
-      content: const Text('取引は種別・決済方法・取引日を入力して登録します。撮影したレシートは端末に保存し、最大10枚を共有して外部AIで手動解析できます。結果CSVを読み込み、確認後に帳簿へ登録してください。データは端末内に保存されます。'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('閉じる'))],
+      content: const Text(
+        '取引は種別・決済方法・取引日を入力して登録します。撮影したレシートは端末に保存し、最大10枚を共有して外部AIで手動解析できます。結果CSVを読み込み、確認後に帳簿へ登録してください。データは端末内に保存されます。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('閉じる'),
+        ),
+      ],
     ),
   );
 }
 
 class _PhotoThumb extends StatelessWidget {
-  const _PhotoThumb({required this.file, required this.status, required this.onDelete});
+  const _PhotoThumb({
+    required this.file,
+    required this.status,
+    required this.onDelete,
+  });
   final File file;
   final String status;
   final VoidCallback onDelete;
@@ -664,10 +794,16 @@ class _PhotoThumb extends StatelessWidget {
         left: 6,
         bottom: 6,
         child: DecoratedBox(
-          decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(4)),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(4),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            child: Text(_receiptStatusLabel(status), style: const TextStyle(color: Colors.white, fontSize: 10)),
+            child: Text(
+              _receiptStatusLabel(status),
+              style: const TextStyle(color: Colors.white, fontSize: 10),
+            ),
           ),
         ),
       ),
@@ -1230,7 +1366,7 @@ class _ThemeSettingsPageState extends State<_ThemeSettingsPage> {
                 initialValue: selected,
                 style: TextStyle(fontSize: 11, color: c.fg),
                 items: const [
-                  DropdownMenuItem(value: 'total', child: Text('今月の経費合計')),
+                  DropdownMenuItem(value: 'total', child: Text('月別の経費合計')),
                   DropdownMenuItem(value: 'pending', child: Text('未確定ファクト')),
                   DropdownMenuItem(value: 'confirmed', child: Text('確定済み経費')),
                   DropdownMenuItem(
@@ -1239,7 +1375,6 @@ class _ThemeSettingsPageState extends State<_ThemeSettingsPage> {
                   ),
                   DropdownMenuItem(value: 'recent', child: Text('要確認の現場ファクト')),
                   DropdownMenuItem(value: 'backup', child: Text('端末バックアップ')),
-                  DropdownMenuItem(value: 'relay', child: Text('PCへ送信（Relay）')),
                 ],
                 onChanged: (v) => setState(() => target = v ?? 'total'),
               ),
@@ -1346,7 +1481,7 @@ class ReceiptReviewPage extends StatefulWidget {
     required this.onChange,
     this.onApprove,
     this.receive = receiveResultCsv,
-    this.readCodeOnOpen=false,
+    this.readCodeOnOpen = false,
     this.scanResultCode,
   });
   final List<Map<String, dynamic>> reviews;
@@ -1362,13 +1497,16 @@ class ReceiptReviewPage extends StatefulWidget {
 class ReceiptReviewPageState extends State<ReceiptReviewPage> {
   bool receiving = false;
   String? receiveStatus;
-  final Set<String> confirming={};
+  final Set<String> confirming = {};
   late List<Map<String, dynamic>> reviewRows;
   @override
   void initState() {
     super.initState();
     reviewRows = widget.reviews;
-    if(widget.readCodeOnOpen) WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_scanResultCode();});
+    if (widget.readCodeOnOpen)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scanResultCode();
+      });
   }
 
   @override
@@ -1384,9 +1522,15 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
     body: ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('PCの④「結果をスマホへ渡すコードを表示」で出たコードを読み取ります。接続登録用のコードとは別です。受信後に店舗名・日付・金額・科目を修正できます。'),
-        FilledButton.icon(onPressed:receiving?null:_scanResultCode,icon:const Icon(Icons.qr_code_scanner),label:const Text('④ PCの結果コードを読む')),
-        const SizedBox(height:12),
+        const Text(
+          'PCの④「結果をスマホへ渡すコードを表示」で出たコードを読み取ります。接続登録用のコードとは別です。受信後に店舗名・日付・金額・科目を修正できます。',
+        ),
+        FilledButton.icon(
+          onPressed: receiving ? null : _scanResultCode,
+          icon: const Icon(Icons.qr_code_scanner),
+          label: const Text('④ PCの結果コードを読む'),
+        ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: receiving ? null : _receiveFromPc,
           icon: const Icon(Icons.qr_code_scanner),
@@ -1399,7 +1543,11 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
           label: const Text('解析結果CSVを読み込む'),
         ),
         const SizedBox(height: 12),
-        Text(receiveStatus ?? '保存済みの解析結果は${reviewRows.length}件です。新しい結果は上のボタンから受け取ってください。', key: const ValueKey('receipt-receive-status')),
+        Text(
+          receiveStatus ??
+              '保存済みの解析結果は${reviewRows.length}件です。新しい結果は上のボタンから受け取ってください。',
+          key: const ValueKey('receipt-receive-status'),
+        ),
         const SizedBox(height: 8),
         if (reviewRows.isEmpty)
           const Center(
@@ -1420,14 +1568,25 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.edit_outlined),
-                      onPressed: confirming.isNotEmpty?null:()=>_edit(r),
+                      onPressed: confirming.isNotEmpty ? null : () => _edit(r),
                     ),
                     IconButton(
-                      tooltip:r['confirmed']==true?'確定済み':'確認して確定する',
-                      color:r['confirmed']==true?Colors.green:null,
-                      disabledColor:r['confirmed']==true?Colors.green:null,
-                      icon:Icon(r['confirmed']==true?Icons.check_circle:Icons.check_circle_outline),
-                      onPressed:r['confirmed']==true||confirming.isNotEmpty||receiving?null:()=>_confirm(r),
+                      tooltip: r['confirmed'] == true ? '確定済み' : '確認して確定する',
+                      color: r['confirmed'] == true ? Colors.green : null,
+                      disabledColor: r['confirmed'] == true
+                          ? Colors.green
+                          : null,
+                      icon: Icon(
+                        r['confirmed'] == true
+                            ? Icons.check_circle
+                            : Icons.check_circle_outline,
+                      ),
+                      onPressed:
+                          r['confirmed'] == true ||
+                              confirming.isNotEmpty ||
+                              receiving
+                          ? null
+                          : () => _confirm(r),
                     ),
                   ],
                 ),
@@ -1485,7 +1644,8 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
                 .replaceAll(',', '')
                 .replaceAll('¥', ''),
             'category': m['category'] ?? '',
-            'transaction_type': m['transactionType'] ??
+            'transaction_type':
+                m['transactionType'] ??
                 (m['category'] == '売上高'
                     ? 'income'
                     : (m['category'] == '仕入高' ? 'purchase' : 'expense')),
@@ -1505,11 +1665,20 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('受け取り済みのレシートがあります'),
-          content: Text('今回の${seen.length}件のうち、$skipped件は同じレシート番号で保存済みです。重複分は追加・上書きしません。' +
-              (data.isEmpty ? '\n新しい結果はありません。PCの④で今回の結果を共有しているか確認してください。' : '\n新しい${data.length}件だけを追加できます。')),
+          content: Text(
+            '今回の${seen.length}件のうち、$skipped件は同じレシート番号で保存済みです。重複分は追加・上書きしません。'
+            '${data.isEmpty ? '\n新しい結果はありません。PCの④で今回の結果を共有しているか確認してください。' : '\n新しい${data.length}件だけを追加できます。'}',
+          ),
           actions: [
-            if (data.isNotEmpty) TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('キャンセル')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(data.isEmpty ? '閉じる' : '新しい${data.length}件だけ追加')),
+            if (data.isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('キャンセル'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(data.isEmpty ? '閉じる' : '新しい${data.length}件だけ追加'),
+            ),
           ],
         ),
       );
@@ -1519,7 +1688,10 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
         return;
       }
     }
-    if (data.isNotEmpty && !await _saveReviewChanges([...data, ...reviewRows])) return;
+    if (data.isNotEmpty &&
+        !await _saveReviewChanges([...data, ...reviewRows])) {
+      return;
+    }
     if (!mounted) return;
     final message = data.isEmpty
         ? '今回の${seen.length}件はすべて受け取り済みの番号のため、追加していません。PCの④で新しいレシートの結果を共有しているか確認してください。保存済みの修正内容は保持しています。'
@@ -1543,17 +1715,33 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
   }
 
   Future<void> _scanResultCode() async {
-    if(receiving)return;
-    setState(()=>receiving=true);
+    if (receiving) return;
+    setState(() => receiving = true);
     try {
-      final code=widget.scanResultCode!=null
-        ? await widget.scanResultCode!(context)
-        : await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const _QrPage(title:'④ PCの結果コードを読む')));
-      if(code==null||!mounted)return;
+      final code = widget.scanResultCode != null
+          ? await widget.scanResultCode!(context)
+          : await Navigator.push<String>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const _QrPage(title: '④ PCの結果コードを読む'),
+              ),
+            );
+      if (code == null || !mounted) return;
       await _receiveResult(code);
-    } catch(e) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is FormatException?e.message:'コードを読み取れませんでした。カメラの利用許可を確認してください。')));
-    } finally {if(mounted)setState(()=>receiving=false);}
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is FormatException
+                  ? e.message
+                  : 'コードを読み取れませんでした。カメラの利用許可を確認してください。',
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => receiving = false);
+    }
   }
 
   Future<void> _receiveFromPc() async {
@@ -1604,14 +1792,21 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
   }
 
   Future<void> _receiveResult(String value) async {
-    setState(() { receiving = true; receiveStatus = 'PCから今回の結果を受信しています…'; });
+    setState(() {
+      receiving = true;
+      receiveStatus = 'PCから今回の結果を受信しています…';
+    });
     try {
       resultShareUri(value);
       final csv = await widget.receive(value);
       if (mounted) await _acceptCsv(csv);
     } catch (e) {
       if (mounted) {
-        setState(() => receiveStatus = e is FormatException ? e.message : '受信できませんでした。同じWi-FiとPCの起動状態を確認してください。表示中の明細は以前に保存した結果です。');
+        setState(
+          () => receiveStatus = e is FormatException
+              ? e.message
+              : '受信できませんでした。同じWi-FiとPCの起動状態を確認してください。表示中の明細は以前に保存した結果です。',
+        );
         _reviewNotice(receiveStatus!);
       }
     } finally {
@@ -1640,10 +1835,10 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
   }
 
   void _reviewNotice(String message) {
-    if(!mounted)return;
-    final messenger=ScaffoldMessenger.of(context);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
-    messenger.showSnackBar(SnackBar(content:Text(message)));
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirm(Map<String, dynamic> record) async {
@@ -1652,16 +1847,23 @@ class ReceiptReviewPageState extends State<ReceiptReviewPage> {
       _reviewNotice('確認前に修正してください: ${issues.join('・')}');
       return;
     }
-    final id='${record['receiptId']}';
-    if(confirming.isNotEmpty||receiving||record['confirmed']==true)return;
-    setState(()=>confirming.add(id));
+    final id = '${record['receiptId']}';
+    if (confirming.isNotEmpty || receiving || record['confirmed'] == true)
+      return;
+    setState(() => confirming.add(id));
     try {
-      final list=[...reviewRows];final index=list.indexOf(record);if(index<0)return;
-      list[index]={...record,'confirmed':true};
-      if(widget.onApprove!=null)await widget.onApprove!(list[index]);
-      if(await _saveReviewChanges(list)&&mounted)_reviewNotice('確定しました。確定済みファクトに反映しました。');
-    }catch(e){if(mounted)_reviewNotice('確定できませんでした: $e');}
-    finally{if(mounted)setState(()=>confirming.remove(id));}
+      final list = [...reviewRows];
+      final index = list.indexOf(record);
+      if (index < 0) return;
+      list[index] = {...record, 'confirmed': true};
+      if (widget.onApprove != null) await widget.onApprove!(list[index]);
+      if (await _saveReviewChanges(list) && mounted)
+        _reviewNotice('確定しました。確定済みファクトに反映しました。');
+    } catch (e) {
+      if (mounted) _reviewNotice('確定できませんでした: $e');
+    } finally {
+      if (mounted) setState(() => confirming.remove(id));
+    }
   }
 
   Future<void> _edit(Map<String, dynamic> r) async {
@@ -1940,7 +2142,7 @@ class _CropShadePainter extends CustomPainter {
 }
 
 class _QrPage extends StatefulWidget {
-  const _QrPage({this.title = 'Relay QRを読み取る'});
+  const _QrPage({this.title = 'QRコードを読み取る'});
   final String title;
   @override
   State<_QrPage> createState() => _QrPageState();
@@ -1948,14 +2150,24 @@ class _QrPage extends StatefulWidget {
 
 class _QrPageState extends State<_QrPage> {
   bool returned = false;
-  final scanner=MobileScannerController();
-  @override void dispose(){scanner.dispose();super.dispose();}
+  final scanner = MobileScannerController();
+  @override
+  void dispose() {
+    scanner.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.title)),
     body: MobileScanner(
-      controller:scanner,
-      errorBuilder:(_,_)=>const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('カメラを使用できません。端末設定でOISOのカメラ利用を許可してください。'))),
+      controller: scanner,
+      errorBuilder: (_, _) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('カメラを使用できません。端末設定でOISOのカメラ利用を許可してください。'),
+        ),
+      ),
       onDetect: (capture) {
         final raw = capture.barcodes.firstOrNull?.rawValue;
         if (raw != null && context.mounted && !returned) {
@@ -2051,51 +2263,109 @@ class _PhotoSurface extends StatelessWidget {
   }
 }
 
-Future<Map<String, dynamic>?> _editRecord(BuildContext context, Map<String, dynamic> record) async {
+Future<Map<String, dynamic>?> _editRecord(
+  BuildContext context,
+  Map<String, dynamic> record,
+) async {
   final vendor = TextEditingController(text: '${record['vendor_name'] ?? ''}');
   final amount = TextEditingController(text: '${record['amount'] ?? 0}');
   final category = TextEditingController(text: '${record['category'] ?? ''}');
   var type = '${record['transaction_type'] ?? 'expense'}';
   var payment = '${record['payment_method'] ?? 'cash'}';
-  var date = DateTime.tryParse('${record['timestamp'] ?? ''}') ?? DateTime.now();
+  var date =
+      DateTime.tryParse('${record['timestamp'] ?? ''}') ?? DateTime.now();
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: const Text('取引を編集'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: '取引種別'), items: const [
-          DropdownMenuItem(value: 'income', child: Text('売上')),
-          DropdownMenuItem(value: 'purchase', child: Text('仕入')),
-          DropdownMenuItem(value: 'expense', child: Text('経費')),
-        ], onChanged: (v) => refresh(() => type = v ?? 'expense')),
-        TextField(controller: vendor, decoration: const InputDecoration(labelText: '取引先・内容')),
-        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '金額（円・税込、返金はマイナス）')),
-        TextField(controller: category, decoration: const InputDecoration(labelText: '科目')),
-        DropdownButtonFormField<String>(value: payment, decoration: const InputDecoration(labelText: '決済方法'), items: const [
-          DropdownMenuItem(value: 'cash', child: Text('現金・即時決済')),
-          DropdownMenuItem(value: 'credit', child: Text('掛・後払い')),
-        ], onChanged: (v) => refresh(() => payment = v ?? 'cash')),
-        ListTile(title: const Text('取引日'), subtitle: Text('${date.year}-${date.month}-${date.day}'), trailing: const Icon(Icons.calendar_month), onTap: () async {
-          final selected = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2000), lastDate: DateTime(2100));
-          if (selected != null) refresh(() => date = selected);
-        }),
-      ])),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('キャンセル')),
-        FilledButton(onPressed: () {
-          if (vendor.text.trim().isEmpty || (int.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0) == 0) {
-            ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('取引先と金額を入力してください。返品・返金はマイナスで入力します')));
-            return;
-          }
-          Navigator.pop(ctx, true);
-        }, child: const Text('保存')),
-      ],
-    )),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => AlertDialog(
+        title: const Text('取引を編集'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: type,
+                decoration: const InputDecoration(labelText: '取引種別'),
+                items: const [
+                  DropdownMenuItem(value: 'income', child: Text('売上')),
+                  DropdownMenuItem(value: 'purchase', child: Text('仕入')),
+                  DropdownMenuItem(value: 'expense', child: Text('経費')),
+                ],
+                onChanged: (v) => refresh(() => type = v ?? 'expense'),
+              ),
+              TextField(
+                controller: vendor,
+                decoration: const InputDecoration(labelText: '取引先・内容'),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: '金額（円・税込、返金はマイナス）',
+                ),
+              ),
+              TextField(
+                controller: category,
+                decoration: const InputDecoration(labelText: '科目'),
+              ),
+              DropdownButtonFormField<String>(
+                value: payment,
+                decoration: const InputDecoration(labelText: '決済方法'),
+                items: const [
+                  DropdownMenuItem(value: 'cash', child: Text('現金・即時決済')),
+                  DropdownMenuItem(value: 'credit', child: Text('掛・後払い')),
+                ],
+                onChanged: (v) => refresh(() => payment = v ?? 'cash'),
+              ),
+              ListTile(
+                title: const Text('取引日'),
+                subtitle: Text('${date.year}-${date.month}-${date.day}'),
+                trailing: const Icon(Icons.calendar_month),
+                onTap: () async {
+                  final selected = await showDatePicker(
+                    context: ctx,
+                    initialDate: date,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (selected != null) refresh(() => date = selected);
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (vendor.text.trim().isEmpty ||
+                  (int.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0) ==
+                      0) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                    content: Text('取引先と金額を入力してください。返品・返金はマイナスで入力します'),
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    ),
   );
   final editedVendor = vendor.text;
-  final editedAmount = int.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0;
+  final editedAmount =
+      int.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0;
   final editedCategory = category.text;
-  vendor.dispose(); amount.dispose(); category.dispose();
+  vendor.dispose();
+  amount.dispose();
+  category.dispose();
   if (saved != true) return null;
   return {
     ...record,
@@ -2108,6 +2378,7 @@ Future<Map<String, dynamic>?> _editRecord(BuildContext context, Map<String, dyna
     'timestamp': DateTime(date.year, date.month, date.day).toIso8601String(),
   };
 }
+
 Future<void> _backup(BuildContext context) async {
   try {
     final json = await LedgerStore.instance.exportBackup();
@@ -2206,11 +2477,12 @@ List<String> _reviewIssues(Map<String, dynamic> row) {
   return issues;
 }
 
-String _transactionLabel(Map<String, dynamic> row) => switch ('${row['transaction_type'] ?? 'expense'}') {
-  'income' => '売上',
-  'purchase' => '仕入',
-  _ => '経費',
-};
+String _transactionLabel(Map<String, dynamic> row) =>
+    switch ('${row['transaction_type'] ?? 'expense'}') {
+      'income' => '売上',
+      'purchase' => '仕入',
+      _ => '経費',
+    };
 String _receiptStatusLabel(String value) => switch (value) {
   'processing' => '解析中',
   'needs_review' => '確認待ち',
