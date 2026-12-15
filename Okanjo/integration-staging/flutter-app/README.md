@@ -1,6 +1,6 @@
 # OISO Flutter アプリ
 
-このディレクトリはスマートフォン向けFlutterアプリです。既存のHTML版はそのまま残し、Flutter版はAndroidネイティブアプリとして起動します。
+このディレクトリはスマートフォン向けFlutterアプリです。既存のHTML版はそのまま残し、Flutter版はAndroidとiPhone向けのプロジェクトです。
 
 ## 起動
 
@@ -52,3 +52,15 @@ USBデバッグを許可した端末を接続し、`adb devices` で `device` �
 既存データを守るため、更新前に端末バックアップを保存してください。
 
 検証結果とデモ手順は `../../VERIFICATION.md` を参照してください。
+
+## iPhone実機で確認する
+
+iPhone向けのビルドにはmacOS、Xcode、Flutterが必要です。対象はiOS 15以降です。手元のiPhoneで試すだけなら、XcodeのPersonal Teamで署名できます。
+
+1. Macでこのフォルダーを開き、`flutter pub get` を実行します。
+2. Xcodeで `ios/Runner.xcworkspace` を開き、Runnerの「Signing & Capabilities」で自分の開発チームを選びます。
+3. iPhoneをMacにつなぎ、`flutter devices` で表示されたIDを指定して `flutter run -d <端末ID>` を実行します。
+4. iPhoneでOISOを開き、カメラとローカルネットワークの利用を許可します。PCと同じWi-Fiに接続し、「レシート保管」→「PC接続・送受信」からPCの接続コードを読み取ります。
+5. 写真の撮影と写真ライブラリからの追加、PCへの送信、解析結果の受信、スマホでの修正と確定、アプリ再起動後の再接続を順に確認します。
+
+iPhoneはPCの保存済みアドレスへ接続します。PCのアドレスが変わった場合は、PCでコードを出し直し、iPhoneの「PCの接続QRを読む」で読み取ります。

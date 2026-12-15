@@ -343,8 +343,24 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
   }
 
   Future<void> _addPhoto(ImageSource source) async {
-    final x = await picker.pickImage(source: source, imageQuality: 92);
-    if (x == null) return;
+    final XFile? x;
+    try {
+      x = await picker.pickImage(
+        source: source,
+        imageQuality: 92,
+        requestFullMetadata: false,
+      );
+    } on PlatformException catch (error) {
+      _message(switch (error.code) {
+        'camera_access_denied' ||
+        'camera_access_restricted' => '端末の設定でOISOのカメラの利用を確認してください。',
+        'photo_access_denied' ||
+        'photo_access_restricted' => '端末の設定でOISOの写真へのアクセスを確認してください。',
+        _ => '写真を開けませんでした。もう一度お試しください。',
+      });
+      return;
+    }
+    if (x == null || !mounted) return;
     if (await File(x.path).length() > 15 * 1024 * 1024) {
       _message('写真は15MB以下を選んでください');
       return;

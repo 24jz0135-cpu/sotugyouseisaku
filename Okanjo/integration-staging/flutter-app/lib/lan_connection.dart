@@ -142,7 +142,7 @@ class Lan {
       '/pair',
       body: {
         'secret': c['secret'],
-        'name': 'Oaiso Android',
+        'name': Platform.isIOS ? 'Oaiso iPhone' : 'Oaiso Android',
         'clientId': clientId,
         if (previous?['serverId'] == c['serverId']) ...{
           'previousDeviceId': previous?['deviceId'],
@@ -172,6 +172,12 @@ class Lan {
       if (h['serverId'] == pairing!['serverId']) return;
     } catch (_) {
       /* Try authenticated rediscovery below. */
+    }
+    // iOS requires a separate entitlement for UDP broadcast discovery.
+    if (Platform.isIOS) {
+      throw const FormatException(
+        '保存したPCにつながりません。同じWi-Fiか確認し、iPhoneの設定でOISOの「ローカルネットワーク」を許可してください。PCの接続先が変わった場合はQRコードを読み直してください。',
+      );
     }
     final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
     socket.broadcastEnabled = true;

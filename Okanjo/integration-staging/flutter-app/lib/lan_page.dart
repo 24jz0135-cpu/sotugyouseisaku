@@ -47,7 +47,9 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
       } else if (e is HandshakeException) {
         status = 'PCの本人確認ができませんでした。PCで接続コードを作り直してください。';
       } else if (e is SocketException || e is TimeoutException) {
-        status = 'PCに通信できません。同じWi-FiとPCの起動状態、Windowsの接続許可を確認してください。';
+        status = Platform.isIOS
+            ? 'PCに接続できません。同じWi-Fiか確認し、iPhoneの設定でOISOの「ローカルネットワーク」を許可してください。'
+            : 'PCに通信できません。同じWi-FiとPCの起動状態、Windowsの接続許可を確認してください。';
       } else {
         status = '接続を完了できませんでした。もう一度お試しください。 $e';
       }
