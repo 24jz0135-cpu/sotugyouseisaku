@@ -76,7 +76,7 @@ class _LanConnectionPageState extends State<LanConnectionPage> {
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text('Oaiso 0.2.9 · 本体統合版', style: TextStyle(fontSize: 14)),
+        const Text('Oaiso 0.2.10 · 本体統合版', style: TextStyle(fontSize: 14)),
         const Icon(Icons.devices, size: 64),
         const SizedBox(height: 24),
         const Text(

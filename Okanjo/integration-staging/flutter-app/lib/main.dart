@@ -314,10 +314,23 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _persistRecords() async {
-    await LedgerStore.instance.saveRecords(records);
-    reviews = LedgerStore.instance.reviews();
-    if (mounted) setState(() {});
+  Future<void> _persistRecordChanges({
+    Iterable<Map<String, dynamic>> updated = const [],
+    Iterable<String> removed = const [],
+  }) async {
+    try {
+      await LedgerStore.instance.updateRecords(
+        updated: updated,
+        removed: removed,
+      );
+      if (mounted)
+        setState(() {
+          records = LedgerStore.instance.records();
+          reviews = LedgerStore.instance.reviews();
+        });
+    } catch (_) {
+      if (mounted) _message('取引を保存できませんでした。もう一度お試しください。');
+    }
   }
 
   Future<void> _refreshPhotos() async {
@@ -525,12 +538,13 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
         onAdd: _addPhoto,
         onDelete: (file) async {
           await LedgerStore.instance.deletePhoto(file.path);
-          for (final record in records.where(
-            (r) => r['image_path'] == file.path,
-          )) {
-            record['image_path'] = null;
-          }
-          await _persistRecords();
+          await _persistRecordChanges(
+            updated: [
+              for (final record in records)
+                if (record['image_path'] == file.path)
+                  {...record, 'image_path': null},
+            ],
+          );
           await _refreshPhotos();
         },
       ),
@@ -538,10 +552,8 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
         onExport: _exportLedgerCsv,
         onReview: _openReviewPage,
         records: records,
-        onChange: (r) async {
-          records = r;
-          await _persistRecords();
-        },
+        onUpdate: (record) => _persistRecordChanges(updated: [record]),
+        onDelete: (id) => _persistRecordChanges(removed: [id]),
         onAdd: () => _showAddRecord(),
       ),
       ReceiptReviewPage(reviews: reviews, onChange: _saveReviewWorkflow),
@@ -777,30 +789,21 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     vendor.dispose();
     amount.dispose();
     category.dispose();
-    if (result == null) return;
-    if (existing == null) {
-      records.insert(0, {
-        'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'timestamp': result['timestamp'],
-        'sensor_type': 'MANUAL',
-        'raw_text': result['vendor'],
-        'vendor_name': result['vendor'],
-        'amount': int.tryParse(result['amount'] ?? '') ?? 0,
-        'category': result['category'],
-        'transaction_type': result['transaction_type'],
-        'payment_method': result['payment_method'],
-        'status': 'pending',
-      });
-    } else {
-      existing['vendor_name'] = result['vendor'];
-      existing['raw_text'] = result['vendor'];
-      existing['amount'] = int.tryParse(result['amount'] ?? '') ?? 0;
-      existing['category'] = result['category'];
-      existing['transaction_type'] = result['transaction_type'];
-      existing['payment_method'] = result['payment_method'];
-      existing['timestamp'] = result['timestamp'];
-    }
-    await _persistRecords();
+    if (result == null || !mounted) return;
+    final record = {
+      if (existing != null) ...existing,
+      'id': existing?['id'] ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      'timestamp': result['timestamp'],
+      'sensor_type': existing?['sensor_type'] ?? 'MANUAL',
+      'raw_text': result['vendor'],
+      'vendor_name': result['vendor'],
+      'amount': int.tryParse(result['amount'] ?? '') ?? 0,
+      'category': result['category'],
+      'transaction_type': result['transaction_type'],
+      'payment_method': result['payment_method'],
+      'status': existing?['status'] ?? 'pending',
+    };
+    await _persistRecordChanges(updated: [record]);
   }
 
   void _openThemeSettings() => Navigator.push(
@@ -912,13 +915,15 @@ class _HistoryPage extends StatefulWidget {
     required this.onExport,
     required this.onReview,
     required this.records,
-    required this.onChange,
+    required this.onUpdate,
+    required this.onDelete,
     required this.onAdd,
   });
   final List<Map<String, dynamic>> records;
   final VoidCallback onExport;
   final VoidCallback onReview;
-  final ValueChanged<List<Map<String, dynamic>>> onChange;
+  final ValueChanged<Map<String, dynamic>> onUpdate;
+  final ValueChanged<String> onDelete;
   final VoidCallback onAdd;
   @override
   State<_HistoryPage> createState() => _HistoryPageState();

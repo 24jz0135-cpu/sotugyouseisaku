@@ -138,6 +138,33 @@ class LedgerStore {
 
   Future<void> saveRecords(List<Map<String, dynamic>> value) =>
       _reviewWrite(() => _saveRecords(value));
+  Future<void> updateRecords({
+    Iterable<Map<String, dynamic>> updated = const [],
+    Iterable<String> removed = const [],
+  }) {
+    final changes = {
+      for (final record in updated)
+        record['id']: Map<String, dynamic>.from(record),
+    };
+    final deletions = removed.toSet();
+    if (changes.isEmpty && deletions.isEmpty) return Future<void>.value();
+    return _reviewWrite(() async {
+      await init();
+      await _saveRecords(
+        [
+          for (final record in _recordCache)
+            if (!changes.containsKey(record['id']) &&
+                !deletions.contains(record['id']))
+              record,
+          ...changes.values,
+        ]..sort(
+          (a, b) =>
+              '${b['timestamp'] ?? ''}'.compareTo('${a['timestamp'] ?? ''}'),
+        ),
+      );
+    });
+  }
+
   Future<void> _saveRecords(List<Map<String, dynamic>> value) async {
     await init();
     final byReceipt = {
@@ -258,7 +285,7 @@ class LedgerStore {
     return _reviewWrite(() async {
       await init();
       final ids = snapshot.map((r) => r['receiptId']).toSet();
-      await _commitReviewWorkflow([
+      await _commitReviewWorkflow(snapshot, [
         ...snapshot,
         if (preserveMissing)
           ..._reviewCache.where((r) => !ids.contains(r['receiptId'])),
@@ -282,15 +309,18 @@ class LedgerStore {
         if (_reviewCache.length + added.length > 5000)
           throw const FormatException('保存件数の上限は5000件です');
         if (added.isNotEmpty)
-          await _commitReviewWorkflow([...added, ..._reviewCache]);
+          await _commitReviewWorkflow(added, [...added, ..._reviewCache]);
         return added.length;
       });
-  Future<void> _commitReviewWorkflow(List<Map<String, dynamic>> value) async {
+  Future<void> _commitReviewWorkflow(
+    List<Map<String, dynamic>> changes,
+    List<Map<String, dynamic>> reviewState,
+  ) async {
     await init();
     final next = _recordCache.map((r) => Map<String, dynamic>.from(r)).toList();
     final ids = <String>{};
     await _db.transaction((tx) async {
-      for (final review in value) {
+      for (final review in changes) {
         final id = '${review['receiptId'] ?? ''}';
         if (id.isEmpty || !ids.add(id))
           throw const FormatException('レシートIDが空欄または重複しています');
@@ -366,11 +396,13 @@ class LedgerStore {
       }
       await tx.insert('review_state', {
         'id': 1,
-        'payload': jsonEncode(value),
+        'payload': jsonEncode(reviewState),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
     _recordCache = next;
-    _reviewCache = value.map((r) => Map<String, dynamic>.from(r)).toList();
+    _reviewCache = reviewState
+        .map((r) => Map<String, dynamic>.from(r))
+        .toList();
   }
 
   Future<void> saveSettings(Map<String, dynamic> value) async =>

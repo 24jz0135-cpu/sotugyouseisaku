@@ -216,8 +216,7 @@ class _HistoryPageState extends State<_HistoryPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    widget.onChange(widget.records.where((r) => r['id'] != record['id']).toList());
+    if (confirmed == true && mounted) widget.onDelete('${record['id']}');
   }
 
   @override
@@ -295,19 +294,9 @@ class _HistoryPageState extends State<_HistoryPage> {
             record: r,
             onEdit: () async {
               final result = await _editRecord(context, r);
-              if (result != null) {
-                final all = [...widget.records];
-                final i = all.indexWhere((v) => v['id'] == r['id']);
-                if (i >= 0) all[i] = result;
-                widget.onChange(all);
-              }
+              if (result != null && mounted) widget.onUpdate(result);
             },
-            onConfirm: () {
-              final all = widget.records.map((v) => Map<String, dynamic>.from(v)).toList();
-              final i = all.indexWhere((v) => v['id'] == r['id']);
-              if (i >= 0) all[i]['status'] = 'confirmed';
-              widget.onChange(all);
-            },
+            onConfirm: () => widget.onUpdate({...r, 'status': 'confirmed'}),
             onDelete: () => _deleteRecord(r),
           )),
         const SizedBox(height: 16),

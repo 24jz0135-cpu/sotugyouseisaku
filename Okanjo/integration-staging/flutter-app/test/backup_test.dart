@@ -73,6 +73,43 @@ void main() {
     expect(await store.addReviewResults([{...row,'receiptId':'R-last','sourceReceiptId':null}]),1);
   });
 
+  test('history changes retain a receipt arriving during the same save', () async {
+    await store.saveRecords([
+      {'id': 'edit', 'vendor_name': '古い店名', 'amount': 900},
+      {'id': 'remove', 'vendor_name': '削除予定', 'amount': 400},
+    ]);
+    await store.saveReviews([]);
+    final edit = store.records().first;
+    const incoming = {
+      'receiptId': 'R-concurrent',
+      'date': '2026-12-15',
+      'vendor': 'PCから受信',
+      'amount': '1200',
+      'category': '消耗品費',
+    };
+    await Future.wait([
+      store.addReviewResults([incoming]),
+      store.updateRecords(
+        updated: [{...edit, 'vendor_name': '修正した店名', 'amount': 950}],
+        removed: ['remove'],
+      ),
+    ]);
+    final records = {for (final row in store.records()) row['id']: row};
+    expect(records['edit']?['vendor_name'], '修正した店名');
+    expect(records['edit']?['amount'], 950);
+    expect(records.containsKey('remove'), isFalse);
+    expect(records['review:R-concurrent']?['status'], 'pending');
+    final db = await openDatabase('${directory.path}/OISO/oaiso.sqlite');
+    expect(
+      (await db.query('records')).map((row) => row['id']),
+      unorderedEquals(['edit', 'review:R-concurrent']),
+    );
+    await store.updateRecords(removed: ['review:R-concurrent']);
+    await store.addReviewResults([{...incoming, 'receiptId': 'R-later'}]);
+    expect(store.records().map((row) => row['id']),
+      unorderedEquals(['edit', 'review:R-later']));
+  });
+
   test(
     'backup restores photos, records, reviews and theme presets on another device',
     () async {
