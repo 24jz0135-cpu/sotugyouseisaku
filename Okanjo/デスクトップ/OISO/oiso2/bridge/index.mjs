@@ -26,8 +26,14 @@ const config = { token: process.env.DISCORD_BOT_TOKEN, channelId: process.env.DI
 const root = resolve(process.cwd(), 'bridge-data');
 const inbox = join(root, 'inbox');
 const results = join(root, 'results');
-const resultShares = createResultShares({ port: Number(process.env.RESULT_SHARE_PORT || 8789) });
 export const lanHelper = await startLan({ directory: join(root, 'lan'), port: Number(process.env.LAN_PORT||8793), adminPort: Number(process.env.LAN_ADMIN_PORT||8794), discoveryPort: Number(process.env.LAN_DISCOVERY_PORT||8795) });
+const {browserTransfers} = lanHelper;
+const resultShares = createResultShares({
+  port: Number(process.env.RESULT_SHARE_PORT || 8789), browserTransfers,
+});
+if (browserTransfers.hasActive()) {
+  resultShares.start().catch(error => console.error('Safari接続を再開できません:', error.message));
+}
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const mimeFor = filename => ({ '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[extname(filename).toLowerCase()] || 'image/jpeg');
 await Promise.all([mkdir(inbox, { recursive: true }), mkdir(results, { recursive: true })]);
@@ -163,6 +169,27 @@ const server = createServer(async (request, response) => {
       if(url.pathname==='/api/workflow/copied')return json(response,200,await lanHelper.workflow.copied(body.groupId));
       return json(response,404,{error:'not found'});
     }
+    if (url.pathname === '/api/browser-transfer' || url.pathname === '/api/browser-transfer/revoke') {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'POST' || !/^(127\.0\.0\.1|localhost):\d+$/.test(request.headers.host ?? '') ||
+          request.headers['x-oiso-lan'] !== '1' || request.headers['content-type'] !== 'application/json') {
+        return json(response, 403, {error: 'PCのOISO画面から操作してください'});
+      }
+      const body = await parseBody(request, 4096);
+      if (url.pathname.endsWith('/revoke')) {
+        await browserTransfers.revoke(body.id);
+        return json(response, 200, {ok: true});
+      }
+      const addresses = lanAddresses();
+      if (!addresses.length) throw Error('PCをWi-Fiまたは家庭内LANに接続してください');
+      const port = await resultShares.start();
+      const session = await browserTransfers.create();
+      const links = await Promise.all(addresses.map(async address => {
+        const url = `http://${address}:${port}/b/${session.token}/`;
+        return {address, url, qrDataUrl: await QRCode.toDataURL(url, {margin: 2, width: 300})};
+      }));
+      return json(response, 201, {id: session.id, expiresAt: session.expiresAt, links});
+    }
     if (request.method === 'POST' && url.pathname === '/api/result-shares') {
       const addresses = lanAddresses();
       if (!addresses.length) throw Error('PCをWi-Fiまたは家庭内LANに接続してください');
@@ -186,7 +213,7 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       return response.end(await readFile(join(appDirectory, 'ledger.js')));
     }
-    const assets = { '/analysis-data.js':['analysis-data.js','text/javascript'], '/analysis-workflow.js':['analysis-workflow.js','text/javascript'], '/received-photos.js':['received-photos.js','text/javascript'], '/beginner.js': ['beginner.js', 'text/javascript'], '/result-share.js': ['result-share.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/landing.html': ['landing.html', 'text/html'], '/workspace.js': ['workspace.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'], '/tax.js': ['tax.js', 'text/javascript'], '/tax-ui.js': ['tax-ui.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+    const assets = { '/browser-transfer.js':['browser-transfer.js','text/javascript'], '/analysis-data.js':['analysis-data.js','text/javascript'], '/analysis-workflow.js':['analysis-workflow.js','text/javascript'], '/received-photos.js':['received-photos.js','text/javascript'], '/beginner.js': ['beginner.js', 'text/javascript'], '/result-share.js': ['result-share.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/landing.html': ['landing.html', 'text/html'], '/workspace.js': ['workspace.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'], '/tax.js': ['tax.js', 'text/javascript'], '/tax-ui.js': ['tax-ui.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
     if (request.method === 'GET' && assets[url.pathname]) {
       const [name, type] = assets[url.pathname];
       response.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` });

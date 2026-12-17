@@ -13,7 +13,7 @@ export function lanAddresses() {
 
 // A separate, read-only LAN server exposes only explicitly shared results.
 // The PC administration API remains bound to loopback.
-export function createResultShares({ port = 8789, host = '0.0.0.0', ttl = 30 * 60_000, now = Date.now } = {}) {
+export function createResultShares({ port = 8789, host = '0.0.0.0', ttl = 30 * 60_000, now = Date.now, browserTransfers } = {}) {
   const shares = new Map();
   let server, starting;
   const assets = {
@@ -31,10 +31,13 @@ export function createResultShares({ port = 8789, host = '0.0.0.0', ttl = 30 * 6
         res.setHeader('Cache-Control', 'no-store');
         res.setHeader('Referrer-Policy', 'no-referrer');
         res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
         try {
           prune();
           const url = new URL(req.url, 'http://localhost');
+          if (browserTransfers && url.pathname.startsWith('/b/')) {
+            return await browserTransfers.handle(req, res, url.pathname);
+          }
           const match = url.pathname.match(/^\/s\/([A-Za-z0-9_-]{32})\/(.*)$/);
           const share = match && shares.get(match[1]);
           if (!share) { res.writeHead(404); res.end('共有が終了したか、URLが無効です。PCでQRを作り直してください。'); return; }
@@ -56,6 +59,7 @@ export function createResultShares({ port = 8789, host = '0.0.0.0', ttl = 30 * 6
     return starting;
   }
   return {
+    async start() { await start(); return server.address().port; },
     async create(csv) {
       if (typeof csv !== 'string' || Buffer.byteLength(csv) > 2 * 1024 * 1024) throw Error('共有CSVは2MB以内にしてください');
       // Allow incomplete AI fields for correction, but reject broken structure/IDs.

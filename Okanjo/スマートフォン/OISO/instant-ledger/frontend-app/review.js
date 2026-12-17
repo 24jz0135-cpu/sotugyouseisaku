@@ -1,5 +1,7 @@
 (() => {
-  const KEY='oiso-mobile-csv-review-v1', $=id=>document.getElementById(id);
+  const transferPage = document.body?.dataset?.reviewScope === 'browser-transfer';
+  const KEY = transferPage ? 'oiso-browser-review:' + location.pathname : 'oiso-mobile-csv-review-v1';
+  const $ = id => document.getElementById(id);
   let records=[],blocked=false,page=0;const pageSize=20;
   function message(text){$('review-status').textContent=text;}
   function save(next){
@@ -54,11 +56,23 @@
     $('review-page').textContent=`${page+1} / ${Math.max(1,Math.ceil(visible.length/pageSize))}`;
     $('review-prev').disabled=page===0;$('review-next').disabled=(page+1)*pageSize>=visible.length;
   }
-  globalThis.importOisoReviewCsv=text=>{
-    const result=OisoReview.merge(records,OisoReview.parseCsv(text));
+  function importRows(rows) {
+    const result=OisoReview.merge(records,OisoReview.validateSaved(rows));
     save(result.records);page=0;$('review-filter').value='all';render();message(`${result.added}件を追加しました。同じIDの${result.skipped}件は、保存済みの修正を守るため追加していません。`);
     return result;
-  };
+  }
+  globalThis.importOisoReviewCsv = text => importRows(OisoReview.parseCsv(text));
+  if (transferPage) {
+    globalThis.importOisoReviewRows = rows => importRows(rows.map(row => ({
+      receiptId: String(row.receiptId ?? ''),
+      date: String(row.date ?? ''),
+      vendor: String(row.vendor ?? ''),
+      amount: String(row.amount ?? ''),
+      category: String(row.category ?? ''),
+      confidence: String(row.confidence ?? ''),
+      confirmed: false,
+    })));
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     try{records=OisoReview.validateSaved(JSON.parse(localStorage.getItem(KEY)||'[]'));}
     catch(error){blocked=true;message(`保存済みの確認データを読み込めません。上書きせず停止しました: ${error.message}`);}

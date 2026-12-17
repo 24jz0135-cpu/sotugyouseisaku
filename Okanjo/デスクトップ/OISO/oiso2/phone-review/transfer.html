@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OISO · 写真と解析結果</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-review-scope="browser-transfer">
+<main>
+  <h1>OISO ブラウザ版</h1>
+  <p>同じWi-FiのPCへレシートを送り、この画面で結果を受け取れます。</p>
+  <p id="connection-status" role="status">PCとの接続を確認しています…</p>
+  <section>
+    <h2>写真をPCに送る</h2>
+    <form id="photo-form">
+      <p><label for="photos">写真を選ぶ</label><br>
+        <input id="photos" type="file" accept="image/*" multiple></p>
+      <p><label for="capture">カメラで撮る</label><br>
+        <input id="capture" type="file" accept="image/*" capture="environment"></p>
+      <p id="photo-selection">写真を選んでください。</p>
+      <button id="send-photos" type="submit" disabled>選んだ写真を送る</button>
+      <button id="clear-photos" type="button" disabled>選択を取り消す</button>
+    </form>
+    <p id="upload-status" role="status"></p>
+  </section>
+  <section>
+    <h2>解析結果を確認する</h2>
+    <p>PCでChatGPTの回答を取り込むと、結果がここに届きます。修正はこのブラウザに保存されます。</p>
+    <button id="receive-results" type="button">新しい結果を確認</button>
+    <p id="receive-status" role="status"></p>
+    <p id="review-summary"></p>
+    <label>表示 <select id="review-filter"><option value="all">すべて</option><option value="pending">未確認</option><option value="confirmed">確認済み</option></select></label>
+    <p id="review-status" role="status"></p>
+    <div id="review-list"></div>
+    <nav aria-label="明細のページ"><button id="review-prev" type="button">前へ</button><span id="review-page"></span><button id="review-next" type="button">次へ</button></nav>
+    <button id="review-export" type="button">確認済みをCSV保存</button>
+    <button id="review-backup" type="button">作業中の全件をCSV保存</button>
+    <details><summary>保存したCSVから再開</summary><label>解析CSVを読み込む<input id="review-import" type="file" accept=".csv,text/csv"></label></details>
+  </section>
+</main>
+<script src="review-data.js"></script>
+<script src="review.js"></script>
+<script src="transfer.js"></script>
+</body>
+</html>

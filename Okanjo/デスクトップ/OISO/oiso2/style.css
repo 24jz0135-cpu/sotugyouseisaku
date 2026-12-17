@@ -383,3 +383,5 @@ body {font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:17px;li
 
 .analysis-job { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .analysis-job button { margin: 4px 8px 4px 0; }
+
+#browser-transfer-qr img { display: block; max-width: 100%; height: auto; background: white; }

@@ -9,6 +9,7 @@ import {randomBytes,createHash,timingSafeEqual,X509Certificate} from 'node:crypt
 import selfsigned from 'selfsigned';
 import QRCode from 'qrcode';
 import {createAnalysisWorkflow} from '../workflow.mjs';
+import {createBrowserTransfers} from '../browser-transfers.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const idPattern=/^[a-f0-9]{32}$/;
@@ -49,9 +50,47 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
   }
   const fingerprint=digest(new X509Certificate(cert.cert).raw);
   let saveQueue=Promise.resolve();
-  const save=()=> { const snapshot=JSON.stringify(state); saveQueue=saveQueue.then(async()=>{ await fs.writeFile(path.join(directory,'state.tmp'),snapshot,{mode:0o600}); await fs.rename(path.join(directory,'state.tmp'),path.join(directory,'state.json')); }); return saveQueue; };
+  const save=()=> { const snapshot=JSON.stringify(state); saveQueue=saveQueue.catch(()=>{}).then(async()=>{ await fs.writeFile(path.join(directory,'state.tmp'),snapshot,{mode:0o600}); await fs.rename(path.join(directory,'state.tmp'),path.join(directory,'state.json')); }); return saveQueue; };
   await save();
   const workflow=await createAnalysisWorkflow({directory,receipts:()=>state.receipts});
+  let receiptWrites = Promise.resolve();
+  function storeReceipt(deviceId, bytes, id, limit = Infinity) {
+    const imageType = bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? 'jpeg'
+      : bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'png'
+      : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' ? 'webp' : null;
+    if (!imageType || bytes.length > 20 * 1024 * 1024) throw Error('JPEG・PNG・WebPの写真を20MB以内で送ってください');
+    const imageHash = digest(bytes);
+    id ??= createHash('sha256').update(deviceId + ':').update(bytes).digest('hex').slice(0, 32);
+    const operation = receiptWrites.then(async () => {
+      const existing = state.receipts.find(receipt => receipt.id === id);
+      if (existing) {
+        if (existing.deviceId !== deviceId || existing.hash !== imageHash) throw Error('既存画像と一致しません');
+        return {id, added: false};
+      }
+      if (state.receipts.filter(receipt => receipt.deviceId === deviceId).length >= limit) {
+        throw Error('この接続で送れる写真は100枚までです');
+      }
+      const imagePath = path.join(directory, 'images', id);
+      try {
+        await fs.writeFile(imagePath, bytes, {flag: 'wx'});
+      } catch (error) {
+        // Recover a photo already written before its metadata reached disk.
+        if (error.code !== 'EEXIST' || digest(await fs.readFile(imagePath)) !== imageHash) throw error;
+      }
+      const receipt = {id, deviceId, hash: imageHash, type: imageType, created: new Date().toISOString()};
+      state.receipts.push(receipt);
+      try {
+        await save();
+      } catch (error) {
+        state.receipts = state.receipts.filter(item => item !== receipt);
+        throw error;
+      }
+      return {id, added: true};
+    });
+    receiptWrites = operation.catch(() => {});
+    return operation;
+  }
+  const browserTransfers = createBrowserTransfers({state, save, workflow, storeReceipt});
   let pairing=null;
   const ipAddresses=()=>Object.values(os.networkInterfaces()).flat().filter(a=>a && a.family==='IPv4'&&!a.internal).map(a=>a.address);
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
@@ -80,17 +119,8 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
     if(req.method==='POST'&&url.pathname==='/receipts') {
       const b=await readJson(req);
       if(!idPattern.test(b.id)||typeof b.image!=='string') throw new Error('画像IDが不正です');
-      const bytes=Buffer.from(b.image,'base64');
-      const imageType=bytes.subarray(0,3).equals(Buffer.from([255,216,255]))?'jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'png':bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'webp':null;
-      if(!imageType||!bytes.length||bytes.length>20*1024*1024) throw new Error('JPEG/PNG/WebP、20MB以内の画像を送信してください');
-      const existing=state.receipts.find(r=>r.id===b.id);
-      if(existing) {if(existing.deviceId!==device.id||existing.hash!==digest(bytes)) throw new Error('既存画像と一致しません');return send(res,200,{id:b.id});}
-      const imagePath=path.join(directory,'images',b.id);
-      try {await fs.writeFile(imagePath,bytes,{flag:'wx'});} catch(e) {
-        // Recover an interrupted upload whose file was committed before state.json.
-        if(e.code!=='EEXIST'||digest(await fs.readFile(imagePath))!==digest(bytes)) throw e;
-      }
-      state.receipts.push({id:b.id,deviceId:device.id,hash:digest(bytes),type:imageType,created:new Date().toISOString()});await save();return send(res,201,{id:b.id});
+      const saved = await storeReceipt(device.id, Buffer.from(b.image, 'base64'), b.id);
+      return send(res, saved.added ? 201 : 200, {id: saved.id});
     }
     if(req.method==='POST'&&url.pathname==='/jobs') {
       const b=await readJson(req,65536);
@@ -161,6 +191,6 @@ export async function start({directory=path.join(here,'data'),port=8790,adminPor
   await new Promise((resolve,reject)=>{adminServer.once('error',reject);adminServer.listen(adminPort,'127.0.0.1',resolve);});
   await new Promise((resolve,reject)=>{discovery.once('error',reject);discovery.bind(discoveryPort,'0.0.0.0',resolve);});
   if(!quiet)console.log(`Oaiso PC補助画面: http://127.0.0.1:${adminServer.address().port}\nスマホ接続: HTTPS ${publicServer.address().port} / 検出 UDP ${discovery.address().port}`);
-  return {publicServer,adminServer,discovery,state,fingerprint,workflow,createPairing:()=>{pairing={secret:token(),expires:Date.now()+300000};return pairing;},close:async()=>{discovery.close();publicServer.closeAllConnections();adminServer.closeAllConnections();await Promise.all([new Promise(r=>publicServer.close(r)),new Promise(r=>adminServer.close(r))]);}};
+  return {publicServer,adminServer,discovery,state,fingerprint,workflow,browserTransfers,createPairing:()=>{pairing={secret:token(),expires:Date.now()+300000};return pairing;},close:async()=>{discovery.close();publicServer.closeAllConnections();adminServer.closeAllConnections();await Promise.all([new Promise(r=>publicServer.close(r)),new Promise(r=>adminServer.close(r))]);}};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) start().catch(e=>{console.error(e);process.exitCode=1;});

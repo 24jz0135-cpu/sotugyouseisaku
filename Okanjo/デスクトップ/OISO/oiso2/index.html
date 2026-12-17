@@ -7,6 +7,14 @@
 <section id="step-connect"><div class="step-title"><h2>1．スマホをつなぐ</h2></div><p class="step-description">はじめて使うときだけ、スマホを登録します。</p>
 <ol class="instructions"><li>スマホとパソコンを、同じWi-Fiにつなぎます。</li><li>下のボタンを押し、出てきた四角いコードをスマホで読み取ります。</li><li>スマホのOISOで「レシート保管」→「PC接続・送受信」→「PCの接続QRを読む」を選んでください。</li></ol>
 <button id="lan-pair">スマホで読むコードを表示</button><button id="lan-close" class="sub" type="button" hidden>接続コードを閉じる</button><button id="lan-refresh" class="sub">登録したスマホを確認</button><p id="lan-status" role="status">すでに登録した方は、スマホの「レシート保管」→「PC接続・送受信」で再接続できます。</p><div id="lan-qr"></div><div id="lan-devices"></div>
+<div class="help-card">
+<h3>iPhoneでSafariを使う</h3>
+<p>同じWi-FiにつないだiPhoneの標準カメラで下のQRを読むと、Safariから写真を送り、結果を受け取れます。自宅やお店など信頼できるWi-Fiで使い、作業後は接続を終了してください。</p>
+<button id="browser-transfer-create" type="button">Safari用のQRを表示</button>
+<button id="browser-transfer-stop" class="sub" type="button" hidden>Safariとの接続を終了</button>
+<p id="browser-transfer-status" role="status"></p>
+<div id="browser-transfer-qr"></div>
+</div>
 <p class="note">ここで表示するのは「接続用」のコードです。読み取り結果を渡すコードは、最後の手順で表示します。</p><a class="next-link" href="#step-images">次へ：レシートの写真を選ぶ ↓</a></section>
 <section id="step-images"><div class="step-title"><h2>2．レシートの写真を選ぶ</h2></div><p class="step-description">スマホから送った写真は、自動で読み取りの準備をします。</p>
 <div class="help-card"><h3>スマホから届いた写真</h3><p>スマホの「レシート保管」→「写真をPCへ送信」から送ってください。届いた写真は自動で準備します。前の写真は「この写真を選ぶ」で作業に戻せます。</p><button id="received-refresh" class="sub">届いた写真を確認</button><p id="received-status" role="status">確認しています…</p><div id="received-photos" class="list"></div></div>
@@ -37,4 +45,4 @@
 <p class="note">科目は国税庁の令和7年分の手引きを参照しています。申告する年の様式と照合してください。<a href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/2025/pdf/037.pdf" target="_blank" rel="noopener">青色申告決算書の手引き</a> ／ <a href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/2025/pdf/034.pdf" target="_blank" rel="noopener">収支内訳書の手引き</a></p>
 </section>
 </details><footer>Oaiso · 写真の整理と読み取りをお手伝いします。申告内容の確認・申告手続きは別途必要です。</footer></main>
-<script src="mobile-review-data.js"></script><script src="ledger.js"></script><script src="tax.js"></script><script src="tax-ui.js"></script><script src="workspace.js"></script><script src="app.js"></script><script src="theme.js"></script><script src="result-share.js"></script><script src="lan-pair.js"></script><script src="beginner.js"></script><script src="analysis-data.js"></script><script src="analysis-workflow.js"></script><script src="received-photos.js"></script></body></html>
+<script src="mobile-review-data.js"></script><script src="ledger.js"></script><script src="tax.js"></script><script src="tax-ui.js"></script><script src="workspace.js"></script><script src="app.js"></script><script src="theme.js"></script><script src="result-share.js"></script><script src="lan-pair.js"></script><script src="browser-transfer.js"></script><script src="beginner.js"></script><script src="analysis-data.js"></script><script src="analysis-workflow.js"></script><script src="received-photos.js"></script></body></html>
